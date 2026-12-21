@@ -333,6 +333,17 @@ Four modules extend `discovery/` for the post-gate path:
   required step. The loop reuses the gate it already ran (`run_gate=False`) so
   acceptance is never executed twice for one candidate.
 
+### Part IX - Experimental: weight-level improvement by QLoRA
+
+The weight-level path, as an explicit opt-in scaffold: it fine-tunes the live
+Qwen provider with a LoRA adapter on generators this run already verified
+(prompt-masked, contract-formatted), saves the adapter under
+`STATE_ROOT/finetune/`, and checks held-out contract validity (dev n = 9, 10)
+before and after. It runs only when the live provider is loaded **and**
+`AIRA_FINETUNE=1`; the base model is never modified. It has never been
+executed, so no improvement is claimed - it is a research scaffold, not
+evidence of model self-improvement or RSI.
+
 ## Running on Kaggle
 
 1. Upload `AIRA_Genesis_Unified_v1.3.ipynb` as a new notebook.
@@ -343,8 +354,9 @@ Four modules extend `discovery/` for the post-gate path:
    `AIRA_STATE_ROOT`. Otherwise state falls back to ephemeral
    `/kaggle/working/aira_state`.
 4. **Run All**, top to bottom. On GPU T4 x2 the live Qwen section runs
-   automatically (HF access; possibly `HF_TOKEN`); `AIRA_LIVE_QWEN=0`
-   forces the deterministic mock path.
+   automatically (HF access; possibly `HF_TOKEN`); `AIRA_LIVE_QWEN=0` forces
+   the deterministic mock path. Weight-level adapter training stays off even
+   on GPU unless you also set `AIRA_FINETUNE=1`.
 5. Expect several minutes: the evaluator cascade, genome checks, the dev-only
    catalog reference and the Stage 7 gate launch fresh sandbox subprocesses.
    Lower the demo `budget` values to shorten it; live Qwen calls are much
@@ -395,7 +407,7 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (119 cells); all 65 `%%writefile` targets are accounted for (4 YAML
+parses (121 cells); all 65 `%%writefile` targets are accounted for (4 YAML
 configs + 61 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
 parses, and its 20-file compressed payload decodes byte-for-byte back to the
