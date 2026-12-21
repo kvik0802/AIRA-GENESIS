@@ -225,7 +225,13 @@ restart/injection counters, RNG state) and the evaluation cache are
 JSON-persisted and signature-scoped, so the loop resumes across Kaggle
 sessions. The demo runs 6 epochs on dev n=5; the test suite covers the locked
 evaluator, exact p-values, statuses, strict promotion, adaptation direction,
-bounded/deterministic epochs and resume.
+bounded/deterministic epochs and resume. A diagnostics plot cell visualises
+per-epoch improvements, running best, warm-start vs best fitness, the
+meta-configuration actually used and the exact sign-test verdict. A final
+miniature "weight-based meta-controller" experiment trains a small linear
+model on the run's own history, uses those weights to pick the next
+meta-configuration and tests that choice under the same locked evaluator - it
+does not modify Qwen or any model weights and cannot establish RSI.
 
 ### Part VI - Optional live Qwen3.5-9B run (OFF by default)
 
@@ -385,7 +391,7 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (117 cells); all 65 `%%writefile` targets are accounted for (4 YAML
+parses (118 cells); all 65 `%%writefile` targets are accounted for (4 YAML
 configs + 61 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
 parses, and its 20-file compressed payload decodes byte-for-byte back to the
