@@ -275,6 +275,9 @@ of replacing them:
   `ReflectionReport` contract, and `assess_prediction()` records an automated
   dev-only check (`NO_CANDIDATE`, `FALSIFIED_ON_DEV`, `NOT_FALSIFIED_ON_DEV`,
   `UNVERIFIED_ON_DEV`) that never pretends to prove the prose prediction.
+  Structured predictions (`metric`, `sizes`, `minimum_required_wins`) are
+  checked numerically against the dev per-n summary; free text keeps the
+  dev-only fallback.
 - `autonomy/loop.py` - one epoch is **observe -> propose -> search -> verify
   -> reflect -> adapt**:
   1. the director sees only dev campaign results, the current best generator,
@@ -359,6 +362,13 @@ generation k+1 starts from generation k's adapter, an increasing
 delta is the first hint of meta-improvement. It is opt-in
 (`AIRA_FINETUNE=1`, GPU) and has never been executed; a 6-sample
 rate cannot establish RSI.
+
+Training examples preserve the target (the prompt is truncated first), use the
+same Qwen chat template as inference, and assert that every example has
+supervised answer tokens. Generation uses a 512-token budget, and each reply is
+classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
+`code_invalid`, `execution_timeout`, `execution_error`, `functional_failure`,
+`performance_failure` or `success` after the full oracle chain.
 
 ## Running on Kaggle
 
