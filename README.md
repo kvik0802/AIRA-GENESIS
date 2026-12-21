@@ -287,6 +287,14 @@ feeds the next prompt, but it does not itself rewrite the controller.
    gate launch fresh sandbox subprocesses. Lower the demo `budget` values to
    shorten it; live Qwen calls are much slower than mock calls.
 
+**Already have v1.1 open on Kaggle?** No re-upload is needed:
+`Stage7_paste_cell.py` is a single self-contained cell. Add it as one new cell
+at the end of the existing notebook and **Run All** (or run it in the same
+session after Parts I-VI). It writes the updated `evolution/engine.py`, the
+`autonomy/` package and `tests/test_stage7.py`, then runs the Stage 7 pytest
+and the autonomous director demo. Its behavior matches Part VII of v1.2,
+including reuse of `live_provider` when Part VI is enabled.
+
 ### What to collect from a run
 
 - Stage 1: smoke pytest result, selftest result, session-marker message.
