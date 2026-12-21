@@ -1,0 +1,39 @@
+{
+  "model": {
+    "vocab_size": 8192,
+    "seq_len": 512,
+    "d_model": 512,
+    "n_layers": 12,
+    "n_heads": 8,
+    "ffn_hidden": 1344,
+    "dropout": 0.0,
+    "rope_theta": 10000.0,
+    "tie_embeddings": true
+  },
+  "train": {
+    "batch_size": 8,
+    "grad_accum": 8,
+    "max_steps": 20000,
+    "warmup_steps": 200,
+    "lr": 3e-4,
+    "min_lr": 3e-5,
+    "weight_decay": 0.1,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "grad_clip": 1.0,
+    "eval_interval": 500,
+    "eval_batches": 32,
+    "ckpt_interval": 500,
+    "log_interval": 10,
+    "sample_interval": 1000,
+    "seed": 1337,
+    "amp": "auto",
+    "device": "auto",
+    "train_bin": "data/tokens/train.bin",
+    "val_bin": "data/tokens/val.bin",
+    "tokenizer": "data/tokenizer.json",
+    "out_dir": "runs/genesis_40m",
+    "resume": null,
+    "dtype": "uint16"
+  }
+}
