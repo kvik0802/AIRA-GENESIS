@@ -229,8 +229,8 @@ bounded/deterministic epochs and resume.
 
 ### Part VI - Optional live Qwen3.5-9B run (OFF by default)
 
-Gated by `AIRA_LIVE_QWEN=1` (environment) or by editing the flag cell.
-When disabled, every cell prints `Skipped`. When enabled it:
+Auto-enabled when CUDA is available; `AIRA_LIVE_QWEN=1`/`0` forces it
+on/off. On CPU every cell prints `Skipped`. When enabled it:
 
 1. installs `transformers>=4.57`, `accelerate`, `bitsandbytes`,
    `safetensors`, `huggingface_hub`;
@@ -332,8 +332,9 @@ Four modules extend `discovery/` for the post-gate path:
 3. Persistence: attach a writable Kaggle dataset or Drive path, or set
    `AIRA_STATE_ROOT`. Otherwise state falls back to ephemeral
    `/kaggle/working/aira_state`.
-4. **Run All**, top to bottom. For the live model, set `AIRA_LIVE_QWEN=1`
-   beforehand (GPU T4 x2, HF access; possibly `HF_TOKEN`).
+4. **Run All**, top to bottom. On GPU T4 x2 the live Qwen section runs
+   automatically (HF access; possibly `HF_TOKEN`); `AIRA_LIVE_QWEN=0`
+   forces the deterministic mock path.
 5. Expect several minutes: the evaluator cascade, genome checks, the dev-only
    catalog reference and the Stage 7 gate launch fresh sandbox subprocesses.
    Lower the demo `budget` values to shorten it; live Qwen calls are much
