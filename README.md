@@ -410,7 +410,9 @@ updates listed above.
   dossier (`DOSSIER-9303e6747970`), catalog match `batcher_odd_even`,
   `external review: NOT_REQUIRED`,
   `next: NO_DISCOVERY_CLAIM; RESULT_VERIFIED_ONLY`, with `rsi_established:
-  False`.
+  False`. A policy-merge test was added afterwards (the director now
+  overrides only fields it explicitly proposes); that extra test still needs
+  a Kaggle re-run.
 - The live Qwen3.5-9B path (Part VI and live Part VII) has **not** been run;
   it requires GPU T4 x2, `AIRA_LIVE_QWEN=1` and Hugging Face access (possibly
   `HF_TOKEN` for gated access).
