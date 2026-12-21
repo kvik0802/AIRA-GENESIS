@@ -340,9 +340,11 @@ Qwen provider with a LoRA adapter on generators this run already verified
 (prompt-masked, contract-formatted), saves the adapter under
 `STATE_ROOT/finetune/`, and checks held-out contract validity (dev n = 9, 10)
 before and after. It runs only when the live provider is loaded **and**
-`AIRA_FINETUNE=1`; the base model is never modified. It has never been
-executed, so no improvement is claimed - it is a research scaffold, not
-evidence of model self-improvement or RSI.
+`AIRA_FINETUNE=1`; the base model is never modified. It was executed once
+on Kaggle (T4 x2): 10 training steps (loss 0.84 -> 0.38), the adapter was
+saved, and held-out contract validity moved from `{9: False, 10: False}`
+to `{9: False, 10: True}`. Two prompts is a smoke test, not evidence of
+model self-improvement or RSI.
 
 ## Running on Kaggle
 
@@ -436,9 +438,14 @@ updates listed above.
   False`. A policy-merge test was added afterwards (the director now
   overrides only fields it explicitly proposes); that extra test still needs
   a Kaggle re-run.
-- The live Qwen3.5-9B path (Part VI and live Part VII) has **not** been run;
-  it requires GPU T4 x2, `AIRA_LIVE_QWEN=1` and Hugging Face access (possibly
-  `HF_TOKEN` for gated access).
+- Live Qwen3.5-9B (Part VI) has been run once on Kaggle GPU T4 x2: the model
+  downloaded and loaded, and the run exposed a retry-prompt formatting bug
+  (fixed). The live engine/gate blocks after that first failure have not
+  been collected yet. Live Part VII reuses the same provider.
+- The experimental QLoRA stage (Part IX) was executed once: adapter trained
+  and saved (`STATE_ROOT/finetune/qwen_lora`), held-out validity
+  `{9: False, 10: False}` -> `{9: False, 10: True}`. This is a smoke test
+  with two prompts, not evidence of self-improvement.
 - Earlier-stage pytest summaries and gate blocks from the Kaggle runs have
   not been collected back into this README yet.
 
