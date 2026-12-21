@@ -398,9 +398,19 @@ updates listed above.
   Part VI printed `Skipped` when live mode was off. The Stage 6 runtime error
   `ValueError: unknown SDM kind: 'rsi_epoch'` was fixed by registering the
   Stage 6 SDM kinds (commit `b128f17`).
-- **Stage 7 and Stage 8 (`tests/test_stage7/8.py` and the autonomous director
-  demo) have not been executed yet** - they are statically validated only and
-  need the v1.3 Kaggle run.
+- Stage 0+1 selftest: **13 passed, 0 failed**; Stage 2 mutation lab: 4
+  experiments, 2 guardrails broken in disposable forks, **0 containment
+  failures**, **6/6 live probes held**, live tree intact.
+- Stage 7 + Stage 8 executed on Kaggle: `tests/test_stage7.py` +
+  `tests/test_stage8.py` reported **21 passed in 11.86s, exit code 0**. The
+  autonomous director demo ran 3 mock epochs with `source=director`; the
+  independent gate re-verified dev + locked acceptance
+  (`acceptance_checked=True`, `reproducible=True`, `VALIDATED_RESULT`, no
+  novelty asserted). The Stage 8 triage block recorded one digest-bound
+  dossier (`DOSSIER-9303e6747970`), catalog match `batcher_odd_even`,
+  `external review: NOT_REQUIRED`,
+  `next: NO_DISCOVERY_CLAIM; RESULT_VERIFIED_ONLY`, with `rsi_established:
+  False`.
 - The live Qwen3.5-9B path (Part VI and live Part VII) has **not** been run;
   it requires GPU T4 x2, `AIRA_LIVE_QWEN=1` and Hugging Face access (possibly
   `HF_TOKEN` for gated access).
