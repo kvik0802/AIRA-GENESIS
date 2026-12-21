@@ -936,6 +936,8 @@ for record in autonomy_run['records']:
         json.dumps(engine_info.get('search_rates'), sort_keys=True),
         engine_info.get('llm_patches_applied'),
         json.dumps(engine_info.get('provider_stats'), sort_keys=True)))
+    if record['director'].get('error'):
+        print('    director error:', str(record['director']['error'])[:300])
 
 best = autonomy_run.get('best') or {}
 best_artifact = best.get('artifact') or {}
