@@ -62,7 +62,7 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
 
 | File | Role |
 |---|---|
-| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run.** Stages 0-4 + Stage 6 + optional live Qwen + **Stage 7 autonomous discovery director** + **Stage 8 discovery triage/dossier/external-review path**, in one top-to-bottom notebook (115 cells). |
+| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run.** Stages 0-4 + Stage 6 + optional live Qwen + **Stage 7 autonomous discovery director** + **Stage 8 discovery triage/dossier/external-review path**, in one top-to-bottom notebook (116 cells). |
 | `AIRA_Genesis_Unified_v1.2.ipynb` | Previous release: Stage 7 autonomous director without the Stage 8 triage layer (109 cells); superseded by v1.3. |
 | `AIRA_Genesis_Unified_v1.1.ipynb` | Stages 0-4 + Stage 6 + optional live Qwen, without the autonomous director (99 cells); superseded by v1.2. |
 | `AIRA_Genesis_Unified_v1.0.ipynb` | Superseded by v1.1. |
@@ -343,7 +343,7 @@ Four modules extend `discovery/` for the post-gate path:
 
 - from **v1.2**: `Stage8_paste_cell.py` is a single self-contained cell. Add
   it as one new cell at the end of the notebook and **Run All** (or run it in
-  the same session after Parts I-VII). It writes the 18 changed/new v1.3
+  the same session after Parts I-VII). It writes the 20 changed/new v1.3
   modules, runs the Stage 7 + Stage 8 pytest suites and the autonomous
   director demo with triage output. Its behavior matches Part VII of v1.3,
   including reuse of `live_provider` when Part VI is enabled.
@@ -384,12 +384,12 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (115 cells); all 64 `%%writefile` targets are accounted for (4 YAML
-configs + 60 Python modules) with no duplicates, and every embedded Python
-module compiles. All 60 modules under the working tree pass `pyflakes` with no
-warnings. `Stage8_paste_cell.py` parses, and its 18-file compressed payload
-decodes byte-for-byte back to the v1.3 modules. Parts I-VI are unchanged from
-v1.2 apart from the v1.3 module updates listed above.
+parses (116 cells); all 65 `%%writefile` targets are accounted for (4 YAML
+configs + 61 Python modules) with no duplicates, and every embedded Python
+module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
+parses, and its 20-file compressed payload decodes byte-for-byte back to the
+v1.3 modules. Parts I-VI are unchanged from v1.2 apart from the v1.3 module
+updates listed above.
 
 **Kaggle execution so far:**
 
