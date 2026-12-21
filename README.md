@@ -301,6 +301,9 @@ of replacing them:
 - Parent policies are selected Darwin-Godel-Machine style from a bounded
   policy archive: weight = sigmoid(score) x 1/(1+children), so strong and
   under-explored lineages both keep a non-zero chance (v1.3).
+- An ablation cell compares archive selection (`dgm`) with greedy
+  carry-over (`greedy`) on the same short protocol and prints the
+  policy lineage each mode produces.
 - State is saved atomically to `STATE_ROOT/autonomy/state.json` (including the
   policy archive, last dossier and dossier list) and the signature-scoped
   engine database
@@ -437,7 +440,7 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (123 cells); all 65 `%%writefile` targets are accounted for (4 YAML
+parses (124 cells); all 65 `%%writefile` targets are accounted for (4 YAML
 configs + 61 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
 parses, and its 20-file compressed payload decodes byte-for-byte back to the
