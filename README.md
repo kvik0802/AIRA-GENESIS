@@ -6,8 +6,10 @@ AIRA Genesis is a two-part project:
    governed runtime, a cognitive/evaluation layer, a discovery harness, an
    AlphaEvolve-style evolutionary engine with executable genomes, a closed-loop
    RSI controller that measures whether its own improvement process is
-   compounding, and an **autonomous discovery director** that closes the loop
-   around a local Qwen model, RAGen genomes and the locked independent gate.
+   compounding, an **autonomous discovery director** that closes the loop
+   around a local Qwen model, RAGen genomes and the locked independent gate,
+   and a **discovery triage** layer with digest-bound dossiers and an explicit
+   external-review path for the reserved `NOVEL_DISCOVERY` label.
 2. **A from-scratch language-model foundation** (the `aira/` package): our own
    decoder-only Transformer, BPE tokenizer, data pipeline, pretraining engine
    and evaluation - trained entirely from random initialization.
@@ -45,6 +47,13 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
   from dev-only evidence, the independent gate is the only reader of the locked
   acceptance split, a `NOVEL_CANDIDATE` stops the loop for external audit, and
   `rsi_established` always stays `False`.
+- Stage 8 makes the claim boundary executable. Every gated candidate gets a
+  digest-bound dossier with dev-only structural analysis (layers,
+  irredundancy, pruning, certificate) and a comparison against an offline
+  verified reference catalog. The automated path can reach `NOVEL_CANDIDATE`
+  at most; `NOVEL_DISCOVERY` is attached only by `apply_external_review()` with
+  a complete, digest-bound review record supplied explicitly by a caller, and
+  reviewer independence still has to be audited by humans.
 - The default run uses the `mock` backend, which exercises the harness, not
   Qwen's creativity. The live-model path is the optional Part VI, reused by
   Part VII with a smaller budget when enabled.
@@ -53,8 +62,9 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
 
 | File | Role |
 |---|---|
-| `AIRA_Genesis_Unified_v1.2.ipynb` | **The one to run.** Stages 0-4 + Stage 6 + optional live Qwen + **Stage 7 autonomous discovery director**, in one top-to-bottom notebook (109 cells). |
-| `AIRA_Genesis_Unified_v1.1.ipynb` | Previous release: Stages 0-4 + Stage 6 + optional live Qwen, without the autonomous director (99 cells); superseded by v1.2. |
+| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run.** Stages 0-4 + Stage 6 + optional live Qwen + **Stage 7 autonomous discovery director** + **Stage 8 discovery triage/dossier/external-review path**, in one top-to-bottom notebook (115 cells). |
+| `AIRA_Genesis_Unified_v1.2.ipynb` | Previous release: Stage 7 autonomous director without the Stage 8 triage layer (109 cells); superseded by v1.3. |
+| `AIRA_Genesis_Unified_v1.1.ipynb` | Stages 0-4 + Stage 6 + optional live Qwen, without the autonomous director (99 cells); superseded by v1.2. |
 | `AIRA_Genesis_Unified_v1.0.ipynb` | Superseded by v1.1. |
 | `AIRA_Genesis_Bootstrap_Stage0_1_v0.1.ipynb` | Stage 0 + 1 in isolation (debugging). |
 | `AIRA_Genesis_Stage2_v0.2.ipynb` | Stage 2 in isolation (debugging). |
@@ -163,8 +173,11 @@ ends with pytest.
   match required) or full-code replacement.
 - `evolution/ragen.py` - the executable RAGen network genome: ordered
   gap/phase/repeat stages compiled to a pure-Python `build_network(n)`
-  generator, with mutation, crossover, recombination, decomposition and
-  novelty seeds.
+  generator, with mutation, crossover, span crossover, recombination,
+  decomposition and novelty seeds. v1.3 expands the genome space (relative
+  gaps such as `fifth`, `sixth`, `two_thirds`; repeats such as `n_minus_1`,
+  `quarter_ceil`) and suppresses adjacent duplicate comparators at compile
+  time.
 - `evolution/evaluator.py` - the evaluator cascade: AST screen -> quick dev
   oracle -> full dev oracle -> optional fresh-process reproduction.
 - `evolution/engine.py` - the AlphaEvolve-style loop: seed evaluation,
@@ -172,10 +185,14 @@ ends with pytest.
   a strict unique-evaluation budget, and island migration. It also accepts
   optional caller-supplied seed programs (`seed_sources`) and extra prompt
   context (`extra_context`), which Stage 7 uses to inject the director's
-  generator and dev-only research context (backward compatible).
+  generator and dev-only research context (backward compatible). v1.3 adds
+  caller-controlled RAGen search rates (`mutation_rate`, `crossover_rate`,
+  `novelty_rate`), span/recombination operator selection, provider-stat
+  deltas and patch/fresh-check counters in the run summary.
 - `evolution/strategy.py` - the discovery-strategy genome (8 executable
   fields) that drives a budgeted campaign, plus the miniature Meta-RSI loop
-  that evolves strategies at equal budget.
+  that evolves strategies at equal budget. v1.3 adds an `intensity` control to
+  mutation and a deterministic `novel_strategy_genome()` restart seed.
 
 Demos: generator evolution on dev sizes (budget 24), the Meta-RSI loop
 (budget 12, dev tasks 6 and 8), and the fresh-process final gate on dev +
@@ -188,8 +205,9 @@ executable machinery around the Stage 4 strategy genome:
 
 1. **Searchable self-modification space** - strategy genomes plus a *meta
    configuration* (`strategy_population`, `strategy_generations`,
-   `elite_fraction`, `exploration_step`) that changes how the strategy search
-   itself runs.
+   `elite_fraction`, `exploration_step`, and in v1.3 `mutation_intensity`,
+   `crossover_probability`, `restart_patience`) that changes how the strategy
+   search itself runs.
 2. **Locked evaluator** - task sizes, campaign budget, inner seed and provider
    are fixed by the caller; `normalize_meta_config` rejects any meta
    configuration that tries to contain them, and only dev sizes 4..10 are
@@ -202,11 +220,12 @@ executable machinery around the Stage 4 strategy genome:
    `NO_COMPOUNDING_EVIDENCE`, `COMPOUNDING_OBSERVED`,
    `ANTI_COMPOUNDING_OBSERVED`).
 
-Controller state (epochs, best strategy, meta configuration, RNG state) and
-the evaluation cache are JSON-persisted and signature-scoped, so the loop
-resumes across Kaggle sessions. The demo runs 6 epochs on dev n=5; the test
-suite covers the locked evaluator, exact p-values, statuses, strict promotion,
-adaptation direction, bounded/deterministic epochs and resume.
+Controller state (epochs, best strategy, meta configuration, meta history,
+restart/injection counters, RNG state) and the evaluation cache are
+JSON-persisted and signature-scoped, so the loop resumes across Kaggle
+sessions. The demo runs 6 epochs on dev n=5; the test suite covers the locked
+evaluator, exact p-values, statuses, strict promotion, adaptation direction,
+bounded/deterministic epochs and resume.
 
 ### Part VI - Optional live Qwen3.5-9B run (OFF by default)
 
@@ -223,44 +242,53 @@ When disabled, every cell prints `Skipped`. When enabled it:
 5. runs the independent fresh-process gate on dev + locked acceptance;
 6. always restores `backend: mock` in a `finally` block.
 
-### Part VII - Stage 7: autonomous discovery director
+### Part VII - Stage 7 + Stage 8: autonomous discovery director and discovery triage
 
 `autonomy/` adds the autonomous layer on top of the Stage 3/4/6 APIs instead
 of replacing them:
 
 - `autonomy/policy.py` - a bounded, searchable discovery policy
   (`islands`, `population_size`, `genome_population`, `llm_every`,
-  `prompt_inspirations`). Fixed evaluator fields (`dev_sizes`,
+  `prompt_inspirations`, and in v1.3 the RAGen rates `mutation_rate`,
+  `crossover_rate`, `novelty_rate`). Fixed evaluator fields (`dev_sizes`,
   `acceptance_sizes`, `engine_budget`, `budget`, `seed`, `provider`, ...) are
   rejected. Adaptation is deterministic: a promoted epoch exploits (smaller
-  populations, fewer model slots), a failed epoch explores (larger
-  populations, more inspirations, more model slots).
+  populations, fewer model slots, less mutation/novelty), a failed epoch
+  explores (larger populations, more inspirations, more model slots, more
+  mutation/crossover/novelty).
 - `autonomy/director.py` - registers the `director` role with Qwen/mock. The
   model returns a falsifiable hypothesis, an executable `build_network(n)`
-  generator and a policy. Responses are contract-validated, AST-screened and
+  generator (or a SEARCH/REPLACE patch against the current best generator) and
+  a policy. Responses are contract-validated, AST-screened and
   policy-clamped; any failure falls back to a deterministic sandbox-safe
-  generator with the error logged. The reflection role runs with dev-only
-  evidence plus the gate status - acceptance details are withheld.
+  generator with the error logged. Reflections are validated against the typed
+  `ReflectionReport` contract, and `assess_prediction()` records an automated
+  dev-only check (`NO_CANDIDATE`, `FALSIFIED_ON_DEV`, `NOT_FALSIFIED_ON_DEV`,
+  `UNVERIFIED_ON_DEV`) that never pretends to prove the prose prediction.
 - `autonomy/loop.py` - one epoch is **observe -> propose -> search -> verify
   -> reflect -> adapt**:
   1. the director sees only dev campaign results, the current best generator,
-     locked policy fields and verified SDM lessons;
+     locked policy fields, verified SDM lessons and previous prediction
+     outcomes;
   2. the director's generator seeds the Stage 4 AlphaEvolve-style engine,
-     which also evolves RAGen executable genomes (mutation, crossover,
-     recombination, novelty) under a fixed dev-only budget;
+     which also evolves RAGen executable genomes (mutation, crossover, span
+     crossover, recombination, novelty) under a fixed dev-only budget and the
+     policy's search rates;
   3. the best verified dev generator is promoted only if its dev cost tuple
      strictly improves;
   4. the independent Stage 3 gate re-executes the best generator in fresh
      processes on dev + the locked acceptance split 11..14;
-  5. the reflection is recorded in the SDM; lineage runs
-     `problem -> hypothesis -> search -> candidate -> verification -> novelty`
-     plus `note` records;
+  5. the gated candidate is triaged (Stage 8), the reflection is recorded in
+     the SDM, and lineage runs
+     `problem -> hypothesis -> search -> candidate -> verification -> novelty
+     -> dossier` plus `note` records;
   6. the controller adapts its policy and stops on epoch budget, patience
      (`NO_DEV_IMPROVEMENT`), the director's stop flag, or a
      `NOVEL_CANDIDATE` (`NOVEL_CANDIDATE_REQUIRES_EXTERNAL_REVIEW`).
-- State is saved atomically to `STATE_ROOT/autonomy/state.json` and the
-  signature-scoped engine database under `STATE_ROOT/autonomy/engine_*`.
-  `resume=True` continues an existing signature.
+- State is saved atomically to `STATE_ROOT/autonomy/state.json` (including the
+  last dossier and the dossier list) and the signature-scoped engine database
+  under `STATE_ROOT/autonomy/engine_*`. `resume=True` continues an existing
+  signature.
 
 Honest limits: the loop never emits `NOVEL_DISCOVERY` automatically, and its
 result always reports `claim: AUTONOMOUS_DISCOVERY_PIPELINE_ONLY` with
@@ -272,10 +300,33 @@ proposals and policies requires the live GPU run. Policy adaptation is
 deterministic from the promotion outcome; the model's reflection is logged and
 feeds the next prompt, but it does not itself rewrite the controller.
 
+#### Stage 8 discovery triage
+
+Four modules extend `discovery/` for the post-gate path:
+
+- `discovery/analysis.py` - exact dev-only structural analysis: greedy
+  parallel layers, per-comparator irredundancy (remove and re-verify), greedy
+  pruning, and a certificate bundling size/depth/layers/essentials. It never
+  reads acceptance problems and never emits a novelty verdict.
+- `discovery/catalog.py` - an offline verified reference catalog (Batcher,
+  insertion, bubble and the four RAGen seeds) with source/genome matching and a
+  per-dev-`n` cached best reference. Comparison with a candidate is a triage
+  signal, not a novelty claim.
+- `discovery/dossier.py` - SHA-256 artifact digests over a canonical artifact,
+  dossier persistence under `STATE_ROOT/discovery/dossiers/`, and strict
+  external-review validation (required fields, strict `independent: true`,
+  digest match, verdict in `CONFIRMED_NOVEL` / `NOT_NOVEL` / `INCONCLUSIVE`).
+  `apply_external_review()` is the only code path that can attach
+  `NOVEL_DISCOVERY`, and only to a `NOVEL_CANDIDATE` dossier.
+- `discovery/pipeline.py` - one reproducible triage path: dev-only analysis,
+  catalog comparison, optional independent gate, dossier with the exact next
+  required step. The loop reuses the gate it already ran (`run_gate=False`) so
+  acceptance is never executed twice for one candidate.
+
 ## Running on Kaggle
 
-1. Upload `AIRA_Genesis_Unified_v1.2.ipynb` as a new notebook.
-2. Accelerator: **CPU** suffices for Parts I-V and Part VII in mock mode;
+1. Upload `AIRA_Genesis_Unified_v1.3.ipynb` as a new notebook.
+2. Accelerator: **CPU** suffices for Parts I-VI and Part VII in mock mode;
    choose **GPU T4 x2** only to enable Part VI (and the live Part VII run that
    reuses its provider).
 3. Persistence: attach a writable Kaggle dataset or Drive path, or set
@@ -283,17 +334,21 @@ feeds the next prompt, but it does not itself rewrite the controller.
    `/kaggle/working/aira_state`.
 4. **Run All**, top to bottom. For the live model, set `AIRA_LIVE_QWEN=1`
    beforehand (GPU T4 x2, HF access; possibly `HF_TOKEN`).
-5. Expect several minutes: the evaluator cascade, genome checks and Stage 7
-   gate launch fresh sandbox subprocesses. Lower the demo `budget` values to
-   shorten it; live Qwen calls are much slower than mock calls.
+5. Expect several minutes: the evaluator cascade, genome checks, the dev-only
+   catalog reference and the Stage 7 gate launch fresh sandbox subprocesses.
+   Lower the demo `budget` values to shorten it; live Qwen calls are much
+   slower than mock calls.
 
-**Already have v1.1 open on Kaggle?** No re-upload is needed:
-`Stage7_paste_cell.py` is a single self-contained cell. Add it as one new cell
-at the end of the existing notebook and **Run All** (or run it in the same
-session after Parts I-VI). It writes the updated `evolution/engine.py`, the
-`autonomy/` package and `tests/test_stage7.py`, then runs the Stage 7 pytest
-and the autonomous director demo. Its behavior matches Part VII of v1.2,
-including reuse of `live_provider` when Part VI is enabled.
+**Already have an older notebook open on Kaggle?** No re-upload is needed:
+
+- from **v1.2**: `Stage8_paste_cell.py` is a single self-contained cell. Add
+  it as one new cell at the end of the notebook and **Run All** (or run it in
+  the same session after Parts I-VII). It writes the 18 changed/new v1.3
+  modules, runs the Stage 7 + Stage 8 pytest suites and the autonomous
+  director demo with triage output. Its behavior matches Part VII of v1.3,
+  including reuse of `live_provider` when Part VI is enabled.
+- from **v1.1**: `Stage7_paste_cell.py` brings you to v1.2 first; then use the
+  Stage 8 cell above.
 
 ### What to collect from a run
 
@@ -307,11 +362,15 @@ including reuse of `live_provider` when Part VI is enabled.
 - Optional live part (Part VI): Qwen hypothesis/engine block, live gate status,
   errors.
 - Stage 7: `tests/test_stage7.py` pytest summary and exit code, the autonomous
-  director block (per-epoch mechanism/source/policy/gate, best program, engine
-  evaluations), the final independent gate block (per-size status,
-  `acceptance_checked`, reasons, SDM summary), and the honesty lines
-  (evidence status, `requires_external_review`, `rsi_established`, stop
-  reason).
+  director block (per-epoch mechanism/source/policy/search rates/gate/
+  prediction, best program, engine evaluations), the final independent gate
+  block (per-size status, `acceptance_checked`, reasons, SDM summary), and the
+  honesty lines (evidence status, `requires_external_review`,
+  `rsi_established`, stop reason).
+- Stage 8: `tests/test_stage8.py` pytest summary and exit code, the Stage 8
+  triage block (dossier id/digest, gate and novelty status, external-review
+  status, next required step, catalog comparison, honesty flags) and the
+  prediction-check outcomes.
 
 ## Runtime model
 
@@ -324,12 +383,13 @@ contracts require a single JSON object.
 
 ## Validation status
 
-**Static validation (current tree, v1.2):** `AIRA_Genesis_Unified_v1.2.ipynb`
-parses (109 cells); all 59 `%%writefile` targets are accounted for (4 YAML
-configs + 55 Python modules) and every embedded Python module compiles; the
-new and changed Stage 7 modules and cells pass `pyflakes`. Parts I-VI are
-unchanged from v1.1 apart from the backward-compatible `evolution/engine.py`
-extension (`seed_sources`, `extra_context`).
+**Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
+parses (115 cells); all 64 `%%writefile` targets are accounted for (4 YAML
+configs + 60 Python modules) with no duplicates, and every embedded Python
+module compiles. All 60 modules under the working tree pass `pyflakes` with no
+warnings. `Stage8_paste_cell.py` parses, and its 18-file compressed payload
+decodes byte-for-byte back to the v1.3 modules. Parts I-VI are unchanged from
+v1.2 apart from the v1.3 module updates listed above.
 
 **Kaggle execution so far:**
 
@@ -338,9 +398,9 @@ extension (`seed_sources`, `extra_context`).
   Part VI printed `Skipped` when live mode was off. The Stage 6 runtime error
   `ValueError: unknown SDM kind: 'rsi_epoch'` was fixed by registering the
   Stage 6 SDM kinds (commit `b128f17`).
-- **Stage 7 (`tests/test_stage7.py` and the autonomous director demo) has not
-  been executed yet** - it is statically validated only and needs the v1.2
-  Kaggle run.
+- **Stage 7 and Stage 8 (`tests/test_stage7/8.py` and the autonomous director
+  demo) have not been executed yet** - they are statically validated only and
+  need the v1.3 Kaggle run.
 - The live Qwen3.5-9B path (Part VI and live Part VII) has **not** been run;
   it requires GPU T4 x2, `AIRA_LIVE_QWEN=1` and Hugging Face access (possibly
   `HF_TOKEN` for gated access).
