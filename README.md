@@ -395,7 +395,9 @@ proof); the append-only archive selects parents by task score, editor
 advantage and diversity (rank-based exponential selection with a cubic
 child penalty, following the Waiting-for-Godel protocol); the generation
 loop runs the editor from the parent harness prompt, and the editor/target
-decomposition of successive gains is available. The loop ties them together.
+decomposition of successive gains is available. The loop also measures each
+child's editor advantage by swapping editors on the same parent, and target
+selection spans the archive reward range. The loop ties them together.
 Two research tracks are implemented in miniature in Part XIII: a
 self-edit policy that learns from edit outcomes and ranks proposals (the
 SEAL-style outer loop, one linear model only), and a training-algorithm
