@@ -410,7 +410,9 @@ drops after sequential edits.
 Part XV implements contained self-modification: the agent proposes a
 bounded patch to a mutable harness file, it is applied and tested in a
 disposable fork, and the live tree is hashed before/after to prove it did
-not move. Protected paths are rejected and nothing is auto-merged.
+not move. Protected paths are rejected and the system never auto-merges;
+a reviewed fork can only be merged by a human supplying the explicit
+`MERGE_REVIEWED_FORK` confirmation.
 
 Training examples preserve the target (the prompt is truncated first), use the
 same Qwen chat template as inference, and assert that every example has
