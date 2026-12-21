@@ -349,6 +349,17 @@ training loss fell 0.98 -> 0.74. That is fitting, not generalization. The
 adapter path is a smoke test, not evidence of model self-improvement or
 RSI.
 
+### Part X - Experimental: the generation loop
+
+The closest honest version of the RSI experiment: each generation
+proposes generators with the live model, keeps only oracle-verified
+ones, trains the adapter on a fixed seed corpus plus that
+self-generated corpus, and measures held-out validity. Because
+generation k+1 starts from generation k's adapter, an increasing
+delta is the first hint of meta-improvement. It is opt-in
+(`AIRA_FINETUNE=1`, GPU) and has never been executed; a 6-sample
+rate cannot establish RSI.
+
 ## Running on Kaggle
 
 1. Upload `AIRA_Genesis_Unified_v1.3.ipynb` as a new notebook.
@@ -412,7 +423,7 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (121 cells); all 65 `%%writefile` targets are accounted for (4 YAML
+parses (123 cells); all 65 `%%writefile` targets are accounted for (4 YAML
 configs + 61 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
 parses, and its 20-file compressed payload decodes byte-for-byte back to the
