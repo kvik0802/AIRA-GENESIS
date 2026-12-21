@@ -404,6 +404,11 @@ improving ones, SFT the editor on them) and a catastrophic-forgetting
 tracker: CPU-only, seconds, no model calls, reporting retention and per-task
 drops after sequential edits.
 
+Part XV implements contained self-modification: the agent proposes a
+bounded patch to a mutable harness file, it is applied and tested in a
+disposable fork, and the live tree is hashed before/after to prove it did
+not move. Protected paths are rejected and nothing is auto-merged.
+
 Training examples preserve the target (the prompt is truncated first), use the
 same Qwen chat template as inference, and assert that every example has
 supervised answer tokens. Generation uses a 512-token budget, and each reply is
@@ -433,7 +438,7 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
 
 - from **v1.2**: `Stage8_paste_cell.py` is a single self-contained cell. Add
   it as one new cell at the end of the notebook and **Run All** (or run it in
-  the same session after Parts I-VII). It writes the 39 changed/new v1.3
+  the same session after Parts I-VII). It writes the 41 changed/new v1.3
   modules, runs the Stage 7 + Stage 8 pytest suites and the autonomous
   director demo with triage output. Its behavior matches Part VII of v1.3,
   including reuse of `live_provider` when Part VI is enabled.
@@ -474,10 +479,10 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (154 cells); all 84 `%%writefile` targets are accounted for (4 YAML
-configs + 80 Python modules) with no duplicates, and every embedded Python
+parses (159 cells); all 86 `%%writefile` targets are accounted for (4 YAML
+configs + 82 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
-parses, and its 39-file compressed payload decodes byte-for-byte back to the
+parses, and its 41-file compressed payload decodes byte-for-byte back to the
 v1.3 modules. Parts I-VI are unchanged from v1.2 apart from the v1.3 module
 updates listed above.
 
