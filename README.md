@@ -381,8 +381,20 @@ efficiency score, time, tokens, pass/fail). The agent genome stores a
 version on disk with a protected manifest and an explicit mutable set
 (prompts, procedures, memory policy, config), so later self-edits are
 bounded by construction. The self-editor, independent evaluator, paired
-editor-advantage experiment, lineage archive and generation loop are the
-next increments.
+editor-advantage experiment, lineage archive and generation loop are
+implemented in Part XII.
+
+### Part XII - Agent-level RSI: editor, evaluator, advantage, archive, generations
+
+The Track 1 loop on frozen Qwen: the `self_editor` role proposes bounded,
+executable edits (at most 2 mutable files) applied only to a clone; the
+evaluator scores parent and child on identical hidden tasks and promotes
+only a hidden-score gain with zero regressions; the paired editor-advantage
+experiment reports a bootstrap interval (the proposed RSI gate, not a
+proof); the append-only archive selects parents by task score, editor
+advantage and diversity; and the generation loop ties them together.
+Remaining research tracks: the SEAL-style outer loop and a training-
+algorithm research environment.
 
 Training examples preserve the target (the prompt is truncated first), use the
 same Qwen chat template as inference, and assert that every example has
@@ -413,7 +425,7 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
 
 - from **v1.2**: `Stage8_paste_cell.py` is a single self-contained cell. Add
   it as one new cell at the end of the notebook and **Run All** (or run it in
-  the same session after Parts I-VII). It writes the 25 changed/new v1.3
+  the same session after Parts I-VII). It writes the 31 changed/new v1.3
   modules, runs the Stage 7 + Stage 8 pytest suites and the autonomous
   director demo with triage output. Its behavior matches Part VII of v1.3,
   including reuse of `live_provider` when Part VI is enabled.
@@ -454,10 +466,10 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (131 cells); all 70 `%%writefile` targets are accounted for (4 YAML
-configs + 66 Python modules) with no duplicates, and every embedded Python
+parses (140 cells); all 76 `%%writefile` targets are accounted for (4 YAML
+configs + 72 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
-parses, and its 25-file compressed payload decodes byte-for-byte back to the
+parses, and its 31-file compressed payload decodes byte-for-byte back to the
 v1.3 modules. Parts I-VI are unchanged from v1.2 apart from the v1.3 module
 updates listed above.
 
