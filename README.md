@@ -340,11 +340,14 @@ Qwen provider with a LoRA adapter on generators this run already verified
 (prompt-masked, contract-formatted), saves the adapter under
 `STATE_ROOT/finetune/`, and checks held-out contract validity (dev n = 9, 10)
 before and after. It runs only when the live provider is loaded **and**
-`AIRA_FINETUNE=1`; the base model is never modified. It was executed once
-on Kaggle (T4 x2): 10 training steps (loss 0.84 -> 0.38), the adapter was
-saved, and held-out contract validity moved from `{9: False, 10: False}`
-to `{9: False, 10: True}`. Two prompts is a smoke test, not evidence of
-model self-improvement or RSI.
+`AIRA_FINETUNE=1`; the base model is never modified. It has been executed
+on Kaggle (T4 x2). A first adapter run (2 held-out prompts) flipped one
+prompt to valid; a stricter measurable protocol (train on n = 4..7, then
+contract-validity rate over 6 sampled generations on held-out n = 8..10)
+showed **no held-out improvement: 0/6 -> 0/6, rate delta 0.0** while the
+training loss fell 0.98 -> 0.74. That is fitting, not generalization. The
+adapter path is a smoke test, not evidence of model self-improvement or
+RSI.
 
 ## Running on Kaggle
 
