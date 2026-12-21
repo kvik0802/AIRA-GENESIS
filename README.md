@@ -298,8 +298,12 @@ of replacing them:
   6. the controller adapts its policy and stops on epoch budget, patience
      (`NO_DEV_IMPROVEMENT`), the director's stop flag, or a
      `NOVEL_CANDIDATE` (`NOVEL_CANDIDATE_REQUIRES_EXTERNAL_REVIEW`).
+- Parent policies are selected Darwin-Godel-Machine style from a bounded
+  policy archive: weight = sigmoid(score) x 1/(1+children), so strong and
+  under-explored lineages both keep a non-zero chance (v1.3).
 - State is saved atomically to `STATE_ROOT/autonomy/state.json` (including the
-  last dossier and the dossier list) and the signature-scoped engine database
+  policy archive, last dossier and dossier list) and the signature-scoped
+  engine database
   under `STATE_ROOT/autonomy/engine_*`. `resume=True` continues an existing
   signature.
 
