@@ -486,7 +486,7 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (159 cells); all 86 `%%writefile` targets are accounted for (4 YAML
+parses (160 cells); all 86 `%%writefile` targets are accounted for (4 YAML
 configs + 82 Python modules) with no duplicates, and every embedded Python
 module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
 parses, and its 41-file compressed payload decodes byte-for-byte back to the
