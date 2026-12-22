@@ -475,8 +475,9 @@ The Track 1 loop on frozen Qwen:
   rewritten after every generation, completed seeds are skipped on a rerun and
   an interrupted seed continues from its archive. It aggregates promotion
   rate, reward gain and editor advantage with bootstrap intervals across
-  seeds. The claim stays `AGENT_LEVEL_SELF_IMPROVEMENT_ONLY` and
-  `rsi_established` stays `False`.
+  seeds, runs an exact sign test on the pooled gains/advantages, and writes
+  `campaign_report.md`. The claim stays `AGENT_LEVEL_SELF_IMPROVEMENT_ONLY`
+  and `rsi_established` stays `False`.
 
 The Stage 12 demo uses fresh experiment directories (positive control;
 generation plus paired editor advantage; mock-only multi-seed campaign). On
@@ -518,6 +519,13 @@ disposable fork, and the live tree is hashed before/after to prove it did
 not move. Protected paths are rejected and the system never auto-merges;
 a reviewed fork can only be merged by a human supplying the explicit
 `MERGE_REVIEWED_FORK` confirmation.
+
+The test subprocess runs in its own process group/session, receives POSIX
+CPU/core/file-size limits where available, and is killed as a process tree on
+timeout. `isolation_capabilities()` reports explicitly that there is **no**
+filesystem or network namespace and no OS-level sandbox - the containment is a
+disposable fork plus path checks plus subprocess/resource control, not a
+container.
 
 Training examples preserve the target (the prompt is truncated first), use the
 same Qwen chat template as inference, and assert that every example has
@@ -622,31 +630,33 @@ configs + 86 Python modules) with no duplicates or duplicate cell ids, the
 YAML configs parse, and every embedded Python module compiles. The extracted
 module tree is `pyflakes`-clean. The Part I setup cell now creates `agents/`,
 `training/` and `autonomy/` before Parts XI-XV write into them (`%%writefile`
-does not create directories). `Stage12_v14_paste_cell.py` parses; its 19-file
+does not create directories). `Stage12_v14_paste_cell.py` parses; its 21-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
-patch cell on a fresh extraction of the v1.3 tree wrote all 19 files, reported
+patch cell on a fresh extraction of the v1.3 tree wrote all 21 files, reported
 `37 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
-Stage 12 demo to completion (exit code 0).
+Stage 12 demo to completion (exit code 0); the same tree then passed
+`tests/test_stage15.py` (7/7).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **129 passed, 3 failed in 131.50s**.
-The 3 failures are all in `tests/test_stage15.py` because its contained
-mutation lab launches a child pytest that auto-loads this machine's
-incompatible `pytest-asyncio` plugin (pytest 9.2.0: `FixtureManager` has no
-`_arg2fixturedefs`); the Stage 15 lab is unchanged in v1.4 and passed 5/5 on
-Kaggle. Per-suite results on the extracted tree: stages 2/3/4/6/7/8 **70
-passed** in 38.33s (Stage 4 is now 11/11 after the `_short_feedback` fix);
-stages 11/12 **37 passed** in 19.64s; stages 11-14 **44 passed** in 20.03s.
-Local mock demos for Stages 11, 12 and 14 ran to completion using fresh
-timestamped experiment dirs under a temp `STATE_ROOT`; the Stage 12 mock
-positive control reported `behaviour_changed: False`, `reward_delta: 0.0`,
-`format_success_delta: 0.0` with solver/researcher prompt hashes changed and
-planner unchanged (as expected: `MockProvider` ignores genome system prompts),
-mock evaluation tied at `mean_reward 1.0` / 4 of 6 passed, promotion was
-rejected, paired editor advantage was 0.0, the 2-seed campaign aggregate showed
-no gain, and every claim kept `rsi_established: False`.
+`python -m pytest -p no:asyncio tests -q`: **134 passed in 123.67s**. The
+Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
+incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
+lab also kills its test process tree on timeout and reports that it is not an
+OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
+**70 passed** in 38.33s (Stage 4 is now 11/11 after the `_short_feedback`
+fix); stages 11/12 **37 passed** in 19.64s; stages 11-14 **44 passed** in
+20.03s; Stage 15 **7 passed** in 64.06s. Local mock demos for Stages 11, 12
+and 14 ran to completion using fresh timestamped experiment dirs under a temp
+`STATE_ROOT`; the Stage 12 mock positive control reported
+`behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
+with solver/researcher prompt hashes changed and planner unchanged (as
+expected: `MockProvider` ignores genome system prompts), mock evaluation tied
+at `mean_reward 1.0` / 4 of 6 passed, promotion was rejected, paired editor
+advantage was 0.0, the 2-seed campaign aggregate showed no gain (sign tests
+empty, `rsi_established: False`), and every claim kept `rsi_established:
+False`.
 
 **Kaggle execution so far (v1.3 and earlier; v1.4 has not yet been run there):**
 
