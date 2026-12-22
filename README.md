@@ -75,7 +75,7 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
 
 | File | Role |
 |---|---|
-| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run (v1.4 content).** Stages 0-8 + optional live Qwen + agent-level RSI track (Parts IX-XV: real agent runtime, task suite, self-editor, positive control, editor advantage, archive/generation loop, multi-seed campaign), in one top-to-bottom notebook (164 cells). |
+| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run (v1.4 content).** Stages 0-8 + optional live Qwen + agent-level RSI track (Parts IX-XV: real agent runtime, task suite, self-editor, positive control, editor advantage, archive/generation loop, multi-seed campaign), in one top-to-bottom notebook (167 cells). |
 | `AIRA_Genesis_Unified_v1.2.ipynb` | Superseded: v1.3 feature set without the v1.4 agent-level runtime (160 cells). |
 | `AIRA_Genesis_Unified_v1.1.ipynb` | Superseded: Stage 7 autonomous director without the Stage 8 triage layer (109 cells). |
 | `AIRA_Genesis_Unified_v1.0.ipynb` | Superseded by v1.1. |
@@ -351,6 +351,11 @@ Four modules extend `discovery/` for the post-gate path:
   digest match, verdict in `CONFIRMED_NOVEL` / `NOT_NOVEL` / `INCONCLUSIVE`).
   `apply_external_review()` is the only code path that can attach
   `NOVEL_DISCOVERY`, and only to a `NOVEL_CANDIDATE` dossier.
+- `discovery/prior_art.py` - prior-art bookkeeping for that review: builds the
+  query/source/human-step plan for a candidate and validates a digest-bound
+  review record (reviewer, attested independence, verdict, sources,
+  rationale). It cannot perform the search or verify independence; a valid
+  record only requests `NOVEL_DISCOVERY` and stays subject to human audit.
 - `discovery/pipeline.py` - one reproducible triage path: dev-only analysis,
   catalog comparison, optional independent gate, dossier with the exact next
   required step. The loop reuses the gate it already ran (`run_gate=False`) so
@@ -403,6 +408,9 @@ Track 1 improves the **harness** around a **frozen** Qwen, never its weights.
   returns standard records (scores, reward, execution time, token cost,
   `answer_digest`, `status`) plus a summary with `mean_reward` and
   per-family counts.
+- `evaluation/stats.py` - exact two-sided sign test and paired-delta summary,
+  shared by the multi-seed campaign and paired provider evaluation. A small
+  p-value on a tiny suite is a signal, never RSI evidence.
 - `core/roles.py` - dedicated typed contracts per family: `network_solver`
   (`NetworkAnswer.comparators`), `code_solver`
   (`GeneratorAnswer.generator_code`) and `hypothesizer` (`HypothesisRecord`
@@ -440,6 +448,9 @@ The Track 1 loop on frozen Qwen:
   with zero regressions, both parent and child budgets respected, and no
   dev/hidden selection. Unknown task ids and hidden tasks requested outside
   `evaluate_hidden_final` raise instead of silently scoring zero.
+  `paired_provider_eval()` evaluates the same agent and tasks with two
+  providers (e.g. base vs adapter), reporting per-task reward deltas and an
+  exact sign test for the weight-level track.
 - `rsi/experiments.py` - fresh timestamped experiment directories under
   `STATE_ROOT/experiments/` (agents, archive, logs, artifacts) so no stale
   archive or old agent lineage leaks into a new run.
@@ -478,9 +489,16 @@ The Track 1 loop on frozen Qwen:
   seeds, runs an exact sign test on the pooled gains/advantages, and writes
   `campaign_report.md`. The claim stays `AGENT_LEVEL_SELF_IMPROVEMENT_ONLY`
   and `rsi_established` stays `False`.
+- `rsi/live_protocol.py` - preflight before GPU spending: reports whether a
+  live model is actually loaded, whether a LoRA adapter is attached, the
+  authorized control/loop tasks, a rough model-call estimate and warnings. It
+  never calls the model and never claims a result. Stage 12 prints this plan,
+  and an opt-in live campaign (`AIRA_RSI_CAMPAIGN=1`, with
+  `AIRA_RSI_CAMPAIGN_SEEDS` / `AIRA_RSI_CAMPAIGN_GENERATIONS`) reuses it.
 
 The Stage 12 demo uses fresh experiment directories (positive control;
-generation plus paired editor advantage; mock-only multi-seed campaign). On
+generation plus paired editor advantage; multi-seed campaign, mock by
+default and live opt-in). On
 mock it prints no M1 behaviour change
 and no promotion. On live Qwen the positive control covers every validation
 task by default (`AIRA_RSI_CONTROL_TASKS` narrows it), while the generation and
@@ -553,8 +571,9 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
    (`AIRA_RSI_CONTROL_TASKS` narrows it), the generation/paired loop uses
    `RES-002` (`AIRA_RSI_TASKS` widens it), and
    `AIRA_RSI_EDITOR_ATTEMPTS` (1-3) / `AIRA_RSI_EDITOR_TARGETS` (1-2) widen
-   the paired editor-advantage run. Long multi-seed campaigns are run
-   explicitly through `rsi.campaign` rather than in the demo.
+   the paired editor-advantage run. A live multi-seed campaign is opt-in via
+   `AIRA_RSI_CAMPAIGN=1` (plus `AIRA_RSI_CAMPAIGN_SEEDS` /
+   `AIRA_RSI_CAMPAIGN_GENERATIONS`); it spends real GPU budget.
 5. Expect several minutes: the evaluator cascade, genome checks, the dev-only
    catalog reference and the Stage 7 gate launch fresh sandbox subprocesses.
    Lower the demo `budget` values to shorten it; live Qwen calls are much
@@ -625,29 +644,29 @@ contracts require a single JSON object.
 ## Validation status
 
 **Static validation (current tree, v1.4):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (164 cells); all 90 `%%writefile` targets are accounted for (4 YAML
-configs + 86 Python modules) with no duplicates or duplicate cell ids, the
+parses (167 cells); all 93 `%%writefile` targets are accounted for (4 YAML
+configs + 89 Python modules) with no duplicates or duplicate cell ids, the
 YAML configs parse, and every embedded Python module compiles. The extracted
 module tree is `pyflakes`-clean. The Part I setup cell now creates `agents/`,
 `training/` and `autonomy/` before Parts XI-XV write into them (`%%writefile`
-does not create directories). `Stage12_v14_paste_cell.py` parses; its 21-file
+does not create directories). `Stage12_v14_paste_cell.py` parses; its 25-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
-patch cell on a fresh extraction of the v1.3 tree wrote all 21 files, reported
-`37 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+patch cell on a fresh extraction of the v1.3 tree wrote all 25 files, reported
+`39 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0); the same tree then passed
-`tests/test_stage15.py` (7/7).
+`tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **134 passed in 123.67s**. The
+`python -m pytest -p no:asyncio tests -q`: **137 passed in 128.20s**. The
 Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
 incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
 lab also kills its test process tree on timeout and reports that it is not an
 OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
-**70 passed** in 38.33s (Stage 4 is now 11/11 after the `_short_feedback`
-fix); stages 11/12 **37 passed** in 19.64s; stages 11-14 **44 passed** in
-20.03s; Stage 15 **7 passed** in 64.06s. Local mock demos for Stages 11, 12
+**71 passed** in 39.45s (Stage 4 is now 11/11 after the `_short_feedback`
+fix); stages 11/12 **39 passed** in 20.67s; stages 11-14 **46 passed** in
+20.96s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
 and 14 ran to completion using fresh timestamped experiment dirs under a temp
 `STATE_ROOT`; the Stage 12 mock positive control reported
 `behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
