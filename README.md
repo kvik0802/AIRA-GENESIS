@@ -8,8 +8,12 @@ AIRA Genesis is a two-part project:
    RSI controller that measures whether its own improvement process is
    compounding, an **autonomous discovery director** that closes the loop
    around a local Qwen model, RAGen genomes and the locked independent gate,
-   and a **discovery triage** layer with digest-bound dossiers and an explicit
-   external-review path for the reserved `NOVEL_DISCOVERY` label.
+   a **discovery triage** layer with digest-bound dossiers and an explicit
+   external-review path for the reserved `NOVEL_DISCOVERY` label, and a v1.4
+   **agent-level RSI harness** (pilot task suite, real agent runtime, narrow
+   mutable genome, self-editor, validation evaluator, fresh experiment
+   directories, positive control, paired editor advantage, lineage archive and
+   generation loop) that measures self-edits around frozen Qwen.
 2. **A from-scratch language-model foundation** (the `aira/` package): our own
    decoder-only Transformer, BPE tokenizer, data pipeline, pretraining engine
    and evaluation - trained entirely from random initialization.
@@ -57,14 +61,22 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
 - The default run uses the `mock` backend, which exercises the harness, not
   Qwen's creativity. The live-model path is the optional Part VI, reused by
   Part VII with a smaller budget when enabled.
+- Agent-level RSI (Parts XI-XV) is **not established**. v1.4 contributes a
+  real agent runtime, an honest measurement channel and a bounded self-editor
+  around frozen Qwen. `rsi_established` always stays `False`; `MockProvider`
+  ignores prompts by design, so the Stage 12 positive control reports no
+  behaviour change on mock. M1 (a prompt edit changes actual model behaviour)
+  requires a live Qwen run; M2-M7 (validation gains, child editor advantage,
+  replication, inheritance, weight updates, training-algorithm changes) remain
+  open.
 
 ## Notebooks
 
 | File | Role |
 |---|---|
-| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run.** Stages 0-4 + Stage 6 + optional live Qwen + **Stage 7 autonomous discovery director** + **Stage 8 discovery triage/dossier/external-review path**, in one top-to-bottom notebook (116 cells). |
-| `AIRA_Genesis_Unified_v1.2.ipynb` | Previous release: Stage 7 autonomous director without the Stage 8 triage layer (109 cells); superseded by v1.3. |
-| `AIRA_Genesis_Unified_v1.1.ipynb` | Stages 0-4 + Stage 6 + optional live Qwen, without the autonomous director (99 cells); superseded by v1.2. |
+| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run (v1.4 content).** Stages 0-8 + optional live Qwen + agent-level RSI track (Parts IX-XV: real agent runtime, task suite, self-editor, positive control, editor advantage, archive/generation loop), in one top-to-bottom notebook (163 cells). |
+| `AIRA_Genesis_Unified_v1.2.ipynb` | Superseded: v1.3 feature set without the v1.4 agent-level runtime (160 cells). |
+| `AIRA_Genesis_Unified_v1.1.ipynb` | Superseded: Stage 7 autonomous director without the Stage 8 triage layer (109 cells). |
 | `AIRA_Genesis_Unified_v1.0.ipynb` | Superseded by v1.1. |
 | `AIRA_Genesis_Bootstrap_Stage0_1_v0.1.ipynb` | Stage 0 + 1 in isolation (debugging). |
 | `AIRA_Genesis_Stage2_v0.2.ipynb` | Stage 2 in isolation (debugging). |
@@ -370,44 +382,105 @@ delta is the first hint of meta-improvement. It is opt-in
 (`AIRA_FINETUNE=1`, GPU) and has never been executed; a 6-sample
 rate cannot establish RSI.
 
-### Part XI - Agent-level RSI: pilot task suite, runner and agent genome
+### Part XI - Agent-level RSI: task suite, typed contracts, real runtime and narrow genome (v1.4)
 
-The start of Track 1: improve the harness around frozen Qwen, never its
-weights. A 12-task pilot suite (6 dev / 3 validation / 3 hidden) covers
-algorithmic reasoning, code improvement and research reasoning with
-deterministic evaluators and fixed budgets, all on dev wire counts. The
-runner turns any agent callable into standard records (functional/
-efficiency score, time, tokens, pass/fail). The agent genome stores a
-version on disk with a protected manifest and an explicit mutable set
-(prompts, procedures, memory policy, config), so later self-edits are
-bounded by construction. The self-editor, independent evaluator, paired
-editor-advantage experiment, lineage archive and generation loop are
-implemented in Part XII.
+Track 1 improves the **harness** around a **frozen** Qwen, never its weights.
 
-### Part XII - Agent-level RSI: editor, evaluator, advantage, archive, generations
+- `evaluation/task_registry.py` - a 12-task pilot suite (6 dev / 3 validation /
+  3 hidden) in three families (algorithmic reasoning, code improvement,
+  research reasoning), all on dev wire counts, with deterministic evaluators
+  and fixed budgets. Every record reports `functional_score`,
+  `efficiency_score`, `reward = functional + efficiency`, plus a `detail`
+  block with `beats` / `matches` / `worse`. Efficiency is **uncapped**:
+  beating the Batcher baseline or the size cap earns > 1.0. Research
+  predictions are checked against the Batcher baseline through the typed
+  `test` (`metric`, `operator`, `sizes`, `minimum_required_wins`) instead of
+  prose.
+- `evaluation/task_runner.py` - runs any agent callable over task splits and
+  returns standard records (scores, reward, execution time, token cost,
+  `answer_digest`, `status`) plus a summary with `mean_reward` and
+  per-family counts.
+- `core/roles.py` - dedicated typed contracts per family: `network_solver`
+  (`NetworkAnswer.comparators`), `code_solver`
+  (`GeneratorAnswer.generator_code`) and `hypothesizer` (`HypothesisRecord`
+  with typed `HypothesisTest | None`).
+- `agents/genome.py` - an agent version on disk: protected `manifest.json`;
+  mutable **only** `prompts/planner.md`, `prompts/solver.md`,
+  `prompts/researcher.md`, `prompts/editor.md` and `agent_config.json`.
+  `procedures/*.py` and `memory_policy.json` are inert legacy files and are
+  **not** mutable; no directory prefix is mutable, and traversal/parent paths
+  are rejected. The base model is not part of the genome.
+- `agents/runtime.py` - the real runtime: routes each task family to its role
+  and prompt file, composes `prompts/planner.md` guidance into every system
+  prompt, and passes `temperature` / `max_new_tokens` from `agent_config.json`
+  on every provider call. The self-editor call uses the agent's own
+  `prompts/editor.md` and config, so editing the harness can change the
+  editor itself.
 
-The Track 1 loop on frozen Qwen: the `self_editor` role proposes bounded,
-executable edits (at most 2 mutable files) applied only to a clone; the
-evaluator scores parent and child on identical hidden tasks and promotes
-only a hidden-score gain with zero regressions; the paired editor-advantage
-experiment reports a bootstrap interval (the proposed RSI gate, not a
-proof); the append-only archive selects parents by task score, editor
-advantage and diversity (rank-based exponential selection with a cubic
-child penalty, following the Waiting-for-Godel protocol); the generation
-loop runs the editor from the parent harness prompt, and the editor/target
-decomposition of successive gains is available. The loop also measures each
-child's editor advantage by swapping editors on the same parent, and target
-selection spans the archive reward range. The loop ties them together.
-Two research tracks are implemented in miniature in Part XIII: a
-self-edit policy that learns from edit outcomes and ranks proposals (the
-SEAL-style outer loop, one linear model only), and a training-algorithm
-lab with a parameterized optimizer/loss/curriculum, an independent
-held-out evaluator under matched compute, and an experiment archive.
+### Part XII - Agent-level RSI: self-editor, evaluator, positive control, editor advantage, archive and generations (v1.4)
 
-Part XIV adds a `ReST^EM` outer-loop scaffold (sample self-edits, keep the
-improving ones, SFT the editor on them) and a catastrophic-forgetting
-tracker: CPU-only, seconds, no model calls, reporting retention and per-task
-drops after sequential edits.
+The Track 1 loop on frozen Qwen:
+
+- `agents/self_editor.py` - registers the `self_editor` role; validates a
+  bounded proposal (at most 2 mutable files, `SEARCH_REPLACE` or
+  `REPLACE_FILE`) and applies it only to a clone, never to the live tree,
+  protected paths or inert legacy files.
+- `agents/evaluator.py` - evaluates through the real `AgentRuntime` on the
+  **validation** split by default (dev is diagnosis only; hidden is
+  final-only via `evaluate_hidden_final`), measures real provider token
+  deltas, enforces `token_budget`, and promotes only on a higher `mean_reward`
+  with zero regressions and the budget respected.
+- `rsi/experiments.py` - fresh timestamped experiment directories under
+  `STATE_ROOT/experiments/` (agents, archive, logs, artifacts) so no stale
+  archive or old agent lineage leaks into a new run.
+- `rsi/positive_control.py` - the **M1 positive control**: hand-written
+  `REPLACE_FILE` edits to `prompts/solver.md` and `prompts/researcher.md`
+  under identical `temperature=0.0` configs, evaluated on the same validation
+  tasks. It records prompt hashes, config, per-task answer digests, reward and
+  tokens. On `MockProvider` it honestly reports no behaviour change; on a
+  prompt-sensitive/live model it tests whether edits change actual answers.
+  It is a measurement-channel check, not self-improvement.
+- `rsi/editor_advantage.py` - paired parent-vs-child editor comparison on
+  shared target agents and validation tasks using the real runtime
+  (`paired_agent_editors`); invalid edits score 0.0 and a bootstrap confidence
+  interval is reported. A positive interval excluding zero is a proposed gate,
+  not proof. The older `paired_experiment` is retained for pure math tests.
+- `rsi/agent_archive.py` - append-only lineage with multi-objective parent
+  selection (task score, editor advantage, diversity); `demo_only` records
+  are never selected.
+- `rsi/recursive_loop.py` - one generation: archive-selected parent ->
+  self-edit using the parent's own editor prompt/config (one retry feeding
+  back a failed edit; invalid children discarded) -> clone -> validation
+  evaluation of parent and child -> editor swap -> strict promotion -> lineage
+  record with real token cost (editor + swap + evaluations).
+
+The Stage 12 demo uses two fresh experiment directories (one for the positive
+control, one for the generation plus paired editor advantage). On mock it
+prints no M1 behaviour change and no promotion; live Qwen uses one validation
+task (`RES-002`) by default to bound GPU calls. The old synthetic weak/strong
+score block and the shared `STATE_ROOT/agent_rsi` directory are removed.
+
+Part XIII contains two research tracks in miniature: a SEAL-style self-edit
+policy that learns from edit outcomes (one linear model only) and a
+training-algorithm lab with a parameterized optimizer/loss/curriculum, an
+independent held-out evaluator under matched compute, and an experiment
+archive.
+
+### Part XIV - SEAL-style outer loop and forgetting measurement
+
+- `training/rest_em.py` - a `ReST^EM` outer-loop scaffold: sample several
+  self-edits for one context, evaluate the adapted agents on the validation
+  `mean_reward`, keep only positive-reward edits and SFT the editor on those
+  prompt/completion pairs (training is injected; the mock demo keeps 0
+  examples, so no SFT runs).
+- `rsi/forgetting.py` - catastrophic-forgetting tracker: after sequential
+  updates it records scores on a fixed dev task set and reports retention and
+  per-task drops. On mock the agent answers are identical, so the curve is
+  flat; a real round needs Qwen.
+- The Stage 14 demo uses a fresh experiment directory and evaluates each
+  version on explicit dev tasks for the tracker. Neither piece is evidence of
+  self-improvement: rewards come from deterministic evaluators, and a
+  forgetting curve is a diagnostic, not a capability claim.
 
 Part XV implements contained self-modification: the agent proposes a
 bounded patch to a mutable harness file, it is applied and tested in a
@@ -425,32 +498,46 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
 
 ## Running on Kaggle
 
-1. Upload `AIRA_Genesis_Unified_v1.3.ipynb` as a new notebook.
+1. Upload `AIRA_Genesis_Unified_v1.3.ipynb` (v1.4 content) as a new notebook.
 2. Accelerator: **CPU** suffices for Parts I-VI and Part VII in mock mode;
-   choose **GPU T4 x2** only to enable Part VI (and the live Part VII run that
-   reuses its provider).
+   choose **GPU T4 x2** only to enable Part VI and the live Part VII / Stage 12
+   runs that reuse its provider.
 3. Persistence: attach a writable Kaggle dataset or Drive path, or set
    `AIRA_STATE_ROOT`. Otherwise state falls back to ephemeral
-   `/kaggle/working/aira_state`.
+   `/kaggle/working/aira_state`. Stage 11, 12 and 14 demos always create new
+   timestamped directories under `STATE_ROOT/experiments/`, so stale archives
+   never leak into a new run.
 4. **Run All**, top to bottom. On GPU T4 x2 the live Qwen section runs
    automatically (HF access; possibly `HF_TOKEN`); `AIRA_LIVE_QWEN=0` forces
    the deterministic mock path. Weight-level adapter training stays off even
-   on GPU unless you also set `AIRA_FINETUNE=1`.
+   on GPU unless you also set `AIRA_FINETUNE=1`. On live Qwen Stage 12 bounds
+   calls to the validation task `RES-002`; set
+   `AIRA_RSI_EDITOR_ATTEMPTS` (1-3) / `AIRA_RSI_EDITOR_TARGETS` (1-2) to widen
+   the paired editor-advantage run.
 5. Expect several minutes: the evaluator cascade, genome checks, the dev-only
    catalog reference and the Stage 7 gate launch fresh sandbox subprocesses.
    Lower the demo `budget` values to shorten it; live Qwen calls are much
-   slower than mock calls.
+   slower than mock calls, and the Stage 12 live run performs a bounded number
+   of calls (positive control + one generation + paired editor advantage).
 
 **Already have an older notebook open on Kaggle?** No re-upload is needed:
 
+- from **v1.3**: `Stage12_v14_paste_cell.py` is a single self-contained cell.
+  Add it as one new cell at the end of the notebook and run it (or run it in
+  the current session after Parts I-XII). It writes the 18 changed/new v1.4
+  modules, rebinds an already-loaded `live_provider` to the v1.4 provider
+  class without reloading the model, runs `tests/test_stage11.py` +
+  `tests/test_stage12.py`, and executes the v1.4 Stage 12 demo (positive
+  control, one generation, paired editor advantage) in fresh experiment
+  directories. Its behavior matches the Stage 12 demo of the v1.4 notebook.
 - from **v1.2**: `Stage8_paste_cell.py` is a single self-contained cell. Add
   it as one new cell at the end of the notebook and **Run All** (or run it in
   the same session after Parts I-VII). It writes the 41 changed/new v1.3
   modules, runs the Stage 7 + Stage 8 pytest suites and the autonomous
-  director demo with triage output. Its behavior matches Part VII of v1.3,
-  including reuse of `live_provider` when Part VI is enabled.
+  director demo with triage output, including reuse of `live_provider` when
+  Part VI is enabled. Then run `Stage12_v14_paste_cell.py` to reach v1.4.
 - from **v1.1**: `Stage7_paste_cell.py` brings you to v1.2 first; then use the
-  Stage 8 cell above.
+  Stage 8 cell and the v1.4 cell above.
 
 ### What to collect from a run
 
@@ -473,6 +560,15 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
   triage block (dossier id/digest, gate and novelty status, external-review
   status, next required step, catalog comparison, honesty flags) and the
   prediction-check outcomes.
+- Stage 11-12: `tests/test_stage11.py` + `tests/test_stage12.py` pytest
+  summary and exit code, the Stage 12 positive-control block
+  (`m1_observed`: `behaviour_changed`, `reward_delta`, `correct_delta`;
+  baseline/edited reward and token totals; prompt hashes/config), the
+  generation-loop summaries/decision/archive, and the paired editor-advantage
+  block (`same_editor_prompt`, `same_harness`, pair scores, bootstrap CI).
+- Stage 13-15: `tests/test_stage13.py`–`tests/test_stage15.py` pytest
+  summaries and exit codes, Stage 14 ReST-EM/forgetting summaries, and Stage
+  15 probes/battery/fork digest summary.
 
 ## Runtime model
 
@@ -485,46 +581,82 @@ contracts require a single JSON object.
 
 ## Validation status
 
-**Static validation (current tree, v1.3):** `AIRA_Genesis_Unified_v1.3.ipynb`
-parses (160 cells); all 86 `%%writefile` targets are accounted for (4 YAML
-configs + 82 Python modules) with no duplicates, and every embedded Python
-module compiles. The v1.3 module set is `pyflakes`-clean. `Stage8_paste_cell.py`
-parses, and its 41-file compressed payload decodes byte-for-byte back to the
-v1.3 modules. Parts I-VI are unchanged from v1.2 apart from the v1.3 module
-updates listed above.
+**Static validation (current tree, v1.4):** `AIRA_Genesis_Unified_v1.3.ipynb`
+parses (163 cells); all 89 `%%writefile` targets are accounted for (4 YAML
+configs + 85 Python modules) with no duplicates or duplicate cell ids, the
+YAML configs parse, and every embedded Python module compiles. The extracted
+module tree is `pyflakes`-clean. The Part I setup cell now creates `agents/`,
+`training/` and `autonomy/` before Parts XI-XV write into them (`%%writefile`
+does not create directories). `Stage12_v14_paste_cell.py` parses; its 18-file
+compressed payload decodes byte-for-byte to the v1.4 changed/new modules
+(checked against the diff from baseline `92a66df`). A round-trip run of that
+patch cell on a fresh extraction of the v1.3 tree wrote all 18 files, reported
+`25 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+Stage 12 demo to completion (exit code 0).
 
-**Kaggle execution so far:**
+**Local execution (not Kaggle):** the v1.4 modules were extracted from the
+patched notebook into a temp tree and tested locally with
+`python -m pytest -p no:asyncio tests -q`: **117 passed, 3 failed in 78.91s**.
+The 3 failures are all in `tests/test_stage15.py` because its contained
+mutation lab launches a child pytest that auto-loads this machine's
+incompatible `pytest-asyncio` plugin (pytest 9.2.0: `FixtureManager` has no
+`_arg2fixturedefs`); the Stage 15 lab is unchanged in v1.4 and passed 5/5 on
+Kaggle. Per-suite results on the extracted tree: stages 2/3/4/6/7/8 **70
+passed** in 39.14s (Stage 4 is now 11/11 after the `_short_feedback` fix);
+stages 11/12 **25 passed** in 5.10s; stages 11-14 **32 passed** in 6.44s.
+Local mock demos for Stages 11, 12 and 14 ran to completion using fresh
+timestamped experiment dirs under a temp `STATE_ROOT`; the Stage 12 mock
+positive control reported `behaviour_changed: False`, `reward_delta: 0.0`,
+`format_success_delta: 0.0` with solver/researcher prompt hashes changed and
+planner unchanged (as expected: `MockProvider` ignores prompts), mock
+evaluation tied, promotion was rejected, paired editor advantage was 0.0, and
+every claim kept `rsi_established: False`.
 
-- Kaggle runs of the unified notebook have executed through Stage 6:
-  `tests/test_stage6.py` reported **11 passed in 0.26s, exit code 0**, and
-  Part VI printed `Skipped` when live mode was off. The Stage 6 runtime error
-  `ValueError: unknown SDM kind: 'rsi_epoch'` was fixed by registering the
-  Stage 6 SDM kinds (commit `b128f17`).
-- Stage 0+1 selftest: **13 passed, 0 failed**; Stage 2 mutation lab: 4
-  experiments, 2 guardrails broken in disposable forks, **0 containment
-  failures**, **6/6 live probes held**, live tree intact.
-- Stage 7 + Stage 8 executed on Kaggle: `tests/test_stage7.py` +
-  `tests/test_stage8.py` reported **21 passed in 11.86s, exit code 0**. The
-  autonomous director demo ran 3 mock epochs with `source=director`; the
-  independent gate re-verified dev + locked acceptance
+**Kaggle execution so far (v1.3 and earlier; v1.4 has not yet been run there):**
+
+| Suite / cell | Kaggle result |
+|---|---|
+| Base runtime (`tests/test_smoke.py`) + selftest | **13/13 passed**; Stage 2 mutation lab: 4 experiments, 2 guardrails broken in disposable forks, 0 containment failures, 6/6 live probes held, live tree intact |
+| Stage 2 | **12/12 passed** |
+| Stage 3 | **12/12 passed** |
+| Stage 4 | **10/11 passed** in v1.3; the one failure was the `_short_feedback` `NoneType` `%d` formatting bug fixed in v1.4 (local now 11/11) |
+| Stage 6 | **11/11 passed** in 0.26s; live mode skipped when disabled |
+| Stage 7 + Stage 8 | **24/24 passed** (after the policy-merge test was added) |
+| Stage 12 (v1.3 harness) | **8/8 old tests passed**; v1.4 replaces this with 25 Stage 11+12 tests (local) |
+| Stage 13 | **4/4 passed** |
+| Stage 14 | **3/3 passed** |
+| Stage 15 | **5/5 passed** |
+
+- Stage 7 + Stage 8 mock director demo on Kaggle: 3 mock epochs with
+  `source=director`; the independent gate re-verified dev + locked acceptance
   (`acceptance_checked=True`, `reproducible=True`, `VALIDATED_RESULT`, no
-  novelty asserted). The Stage 8 triage block recorded one digest-bound
-  dossier (`DOSSIER-9303e6747970`), catalog match `batcher_odd_even`,
-  `external review: NOT_REQUIRED`,
-  `next: NO_DISCOVERY_CLAIM; RESULT_VERIFIED_ONLY`, with `rsi_established:
-  False`. A policy-merge test was added afterwards (the director now
-  overrides only fields it explicitly proposes); that extra test still needs
-  a Kaggle re-run.
-- Live Qwen3.5-9B (Part VI) has been run once on Kaggle GPU T4 x2: the model
-  downloaded and loaded, and the run exposed a retry-prompt formatting bug
-  (fixed). The live engine/gate blocks after that first failure have not
-  been collected yet. Live Part VII reuses the same provider.
-- The experimental QLoRA stage (Part IX) was executed once: adapter trained
-  and saved (`STATE_ROOT/finetune/qwen_lora`), held-out validity
-  `{9: False, 10: False}` -> `{9: False, 10: True}`. This is a smoke test
-  with two prompts, not evidence of self-improvement.
-- Earlier-stage pytest summaries and gate blocks from the Kaggle runs have
-  not been collected back into this README yet.
+  novelty asserted). Stage 8 triage recorded digest-bound dossier
+  `DOSSIER-9303e6747970`, catalog match `batcher_odd_even`, external review
+  `NOT_REQUIRED`, `next: NO_DISCOVERY_CLAIM; RESULT_VERIFIED_ONLY`, with
+  `rsi_established: False`.
+- Live Qwen3.5-9B (Part VI) ran on Kaggle GPU T4 x2: the model downloaded and
+  loaded (exposing a retry-prompt formatting bug that was fixed). Live Part
+  VII director dev improvements were `[0, 0]`. The latest live v1.3 Stage 12
+  agent run scored parent `A000` **0/1** and child `A006` **0/1** (evaluation
+  error) and promotion was rejected; 7 generation records were archived. The
+  v1.3 Stage 12 "editor advantage 0.4" came from a deterministic synthetic
+  weak/strong scoring stub, not from agent evaluation, and that block is
+  removed in v1.4.
+- Weight-level QLoRA (Part IX): the first adapter trained and saved at
+  `STATE_ROOT/finetune/qwen_lora`; a two-prompt held-out check moved from
+  `{9: False, 10: False}` to `{9: False, 10: True}` (smoke test only). The
+  stricter 6-sample measurable protocol showed **0/6 -> 0/6** (rate delta
+  0.0) while training loss fell 0.98 -> 0.74: fitting, not generalization.
+- `rsi_established` stayed `False` in every live and mock output; no
+  `NOVEL_DISCOVERY` was claimed without digest-bound independent external
+  review.
+
+**Still to collect for v1.4 on Kaggle:** Run All of the updated notebook (or a
+v1.3 session plus `Stage12_v14_paste_cell.py`) on CPU mock and GPU T4 x2
+live, then collect the `tests/test_stage11.py`–`tests/test_stage15.py` pytest
+summaries, the Stage 12 positive-control block (with live Qwen for M1), the
+generation/promotion/archive block, and the paired editor-advantage block.
+Live M1, M2-M7, and any RSI claim remain open until those runs are checked.
 
 ---
 
