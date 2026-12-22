@@ -64,11 +64,12 @@ for the optional live model) and persists its state under `AIRA_STATE_ROOT`
 - Agent-level RSI (Parts XI-XV) is **not established**. v1.4 contributes a
   real agent runtime, an honest measurement channel and a bounded self-editor
   around frozen Qwen. `rsi_established` always stays `False`; `MockProvider`
-  ignores prompts by design, so the Stage 12 positive control reports no
-  behaviour change on mock. M1 (a prompt edit changes actual model behaviour)
-  requires a live Qwen run; M2-M7 (validation gains, child editor advantage,
-  replication, inheritance, weight updates, training-algorithm changes) remain
-  open.
+  ignores genome system-prompt edits by design (its research mock only copies
+  the task's dev n into the typed test sizes), so the Stage 12 positive
+  control reports no behaviour change on mock. M1 (a prompt edit changes
+  actual model behaviour) requires a live Qwen run; M2-M7 (validation gains,
+  child editor advantage, replication, inheritance, weight updates,
+  training-algorithm changes) remain open.
 
 ## Notebooks
 
@@ -395,7 +396,9 @@ Track 1 improves the **harness** around a **frozen** Qwen, never its weights.
   beating the Batcher baseline or the size cap earns > 1.0. Research
   predictions are checked against the Batcher baseline through the typed
   `test` (`metric`, `operator`, `sizes`, `minimum_required_wins`) instead of
-  prose.
+  prose: a checkable test needs a generator artifact, distinct dev sizes in
+  4..14 that include the task's own n, and a task-n win, so a trivial small
+  size or a win at another size cannot earn credit.
 - `evaluation/task_runner.py` - runs any agent callable over task splits and
   returns standard records (scores, reward, execution time, token cost,
   `answer_digest`, `status`) plus a summary with `mean_reward` and
@@ -403,13 +406,16 @@ Track 1 improves the **harness** around a **frozen** Qwen, never its weights.
 - `core/roles.py` - dedicated typed contracts per family: `network_solver`
   (`NetworkAnswer.comparators`), `code_solver`
   (`GeneratorAnswer.generator_code`) and `hypothesizer` (`HypothesisRecord`
-  with typed `HypothesisTest | None`).
+  with typed `HypothesisTest | None`). Test sizes and win counts are strict
+  integers, so booleans and numeric strings are rejected.
 - `agents/genome.py` - an agent version on disk: protected `manifest.json`;
   mutable **only** `prompts/planner.md`, `prompts/solver.md`,
   `prompts/researcher.md`, `prompts/editor.md` and `agent_config.json`.
   `procedures/*.py` and `memory_policy.json` are inert legacy files and are
-  **not** mutable; no directory prefix is mutable, and traversal/parent paths
-  are rejected. The base model is not part of the genome.
+  **not** mutable; no directory prefix is mutable, traversal/parent paths are
+  rejected, version ids must be single directory names, and alias spellings
+  like `prompts//solver.md` normalize to the canonical key. The base model is
+  not part of the genome.
 - `agents/runtime.py` - the real runtime: routes each task family to its role
   and prompt file, composes `prompts/planner.md` guidance into every system
   prompt, and passes `temperature` / `max_new_tokens` from `agent_config.json`
@@ -424,12 +430,16 @@ The Track 1 loop on frozen Qwen:
 - `agents/self_editor.py` - registers the `self_editor` role; validates a
   bounded proposal (at most 2 mutable files, `SEARCH_REPLACE` or
   `REPLACE_FILE`) and applies it only to a clone, never to the live tree,
-  protected paths or inert legacy files.
+  protected paths or inert legacy files. A child version id must be new, so
+  an existing version is never overwritten, and a failed proposal removes
+  only its own clone.
 - `agents/evaluator.py` - evaluates through the real `AgentRuntime` on the
   **validation** split by default (dev is diagnosis only; hidden is
   final-only via `evaluate_hidden_final`), measures real provider token
   deltas, enforces `token_budget`, and promotes only on a higher `mean_reward`
-  with zero regressions and the budget respected.
+  with zero regressions, both parent and child budgets respected, and no
+  dev/hidden selection. Unknown task ids and hidden tasks requested outside
+  `evaluate_hidden_final` raise instead of silently scoring zero.
 - `rsi/experiments.py` - fresh timestamped experiment directories under
   `STATE_ROOT/experiments/` (agents, archive, logs, artifacts) so no stale
   archive or old agent lineage leaks into a new run.
@@ -437,14 +447,19 @@ The Track 1 loop on frozen Qwen:
   `REPLACE_FILE` edits to `prompts/solver.md` and `prompts/researcher.md`
   under identical `temperature=0.0` configs, evaluated on the same validation
   tasks. It records prompt hashes, config, per-task answer digests, reward and
-  tokens. On `MockProvider` it honestly reports no behaviour change; on a
-  prompt-sensitive/live model it tests whether edits change actual answers.
-  It is a measurement-channel check, not self-improvement.
+  tokens. On `MockProvider` it honestly reports no behaviour change (mock
+  answers do not depend on system prompts); on a prompt-sensitive/live model
+  it tests whether edits change actual answers. It rejects unknown task ids
+  and never uses the hidden split. It is a measurement-channel check, not
+  self-improvement.
 - `rsi/editor_advantage.py` - paired parent-vs-child editor comparison on
   shared target agents and validation tasks using the real runtime
-  (`paired_agent_editors`); invalid edits score 0.0 and a bootstrap confidence
-  interval is reported. A positive interval excluding zero is a proposed gate,
-  not proof. The older `paired_experiment` is retained for pure math tests.
+  (`paired_agent_editors`); invalid edits score 0.0, an evaluation failure
+  after a valid edit is recorded instead of aborting the pair, and a
+  bootstrap confidence interval is reported. A positive interval excluding
+  zero is a proposed gate, not proof. Target selection reads lineage
+  `mean_reward` as well as an explicit `reward`. The older
+  `paired_experiment` is retained for pure math tests.
 - `rsi/agent_archive.py` - append-only lineage with multi-objective parent
   selection (task score, editor advantage, diversity); `demo_only` records
   are never selected.
@@ -452,7 +467,9 @@ The Track 1 loop on frozen Qwen:
   self-edit using the parent's own editor prompt/config (one retry feeding
   back a failed edit; invalid children discarded) -> clone -> validation
   evaluation of parent and child -> editor swap -> strict promotion -> lineage
-  record with real token cost (editor + swap + evaluations).
+  record with real token cost (editor + swap + evaluations). Selection is
+  validation-only, and an archived parent missing from disk is discarded
+  instead of crashing the loop.
 
 The Stage 12 demo uses two fresh experiment directories (one for the positive
 control, one for the generation plus paired editor advantage). On mock it
@@ -591,26 +608,27 @@ does not create directories). `Stage12_v14_paste_cell.py` parses; its 18-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
 patch cell on a fresh extraction of the v1.3 tree wrote all 18 files, reported
-`25 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+`34 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **117 passed, 3 failed in 78.91s**.
+`python -m pytest -p no:asyncio tests -q`: **126 passed, 3 failed in 117.13s**.
 The 3 failures are all in `tests/test_stage15.py` because its contained
 mutation lab launches a child pytest that auto-loads this machine's
 incompatible `pytest-asyncio` plugin (pytest 9.2.0: `FixtureManager` has no
 `_arg2fixturedefs`); the Stage 15 lab is unchanged in v1.4 and passed 5/5 on
 Kaggle. Per-suite results on the extracted tree: stages 2/3/4/6/7/8 **70
-passed** in 39.14s (Stage 4 is now 11/11 after the `_short_feedback` fix);
-stages 11/12 **25 passed** in 5.10s; stages 11-14 **32 passed** in 6.44s.
+passed** in 38.33s (Stage 4 is now 11/11 after the `_short_feedback` fix);
+stages 11/12 **34 passed** in 8.24s; stages 11-14 **41 passed** in 7.72s.
 Local mock demos for Stages 11, 12 and 14 ran to completion using fresh
 timestamped experiment dirs under a temp `STATE_ROOT`; the Stage 12 mock
 positive control reported `behaviour_changed: False`, `reward_delta: 0.0`,
 `format_success_delta: 0.0` with solver/researcher prompt hashes changed and
-planner unchanged (as expected: `MockProvider` ignores prompts), mock
-evaluation tied, promotion was rejected, paired editor advantage was 0.0, and
-every claim kept `rsi_established: False`.
+planner unchanged (as expected: `MockProvider` ignores genome system prompts),
+mock evaluation tied at `mean_reward 1.0` / 2 of 3 passed, promotion was
+rejected, paired editor advantage was 0.0, and every claim kept
+`rsi_established: False`.
 
 **Kaggle execution so far (v1.3 and earlier; v1.4 has not yet been run there):**
 
@@ -622,7 +640,7 @@ every claim kept `rsi_established: False`.
 | Stage 4 | **10/11 passed** in v1.3; the one failure was the `_short_feedback` `NoneType` `%d` formatting bug fixed in v1.4 (local now 11/11) |
 | Stage 6 | **11/11 passed** in 0.26s; live mode skipped when disabled |
 | Stage 7 + Stage 8 | **24/24 passed** (after the policy-merge test was added) |
-| Stage 12 (v1.3 harness) | **8/8 old tests passed**; v1.4 replaces this with 25 Stage 11+12 tests (local) |
+| Stage 12 (v1.3 harness) | **8/8 old tests passed**; v1.4 replaces this with 34 Stage 11+12 tests (local) |
 | Stage 13 | **4/4 passed** |
 | Stage 14 | **3/3 passed** |
 | Stage 15 | **5/5 passed** |
