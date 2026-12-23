@@ -455,7 +455,9 @@ The Track 1 loop on frozen Qwen:
   `evaluate_hidden_final` raise instead of silently scoring zero.
   `paired_provider_eval()` evaluates the same agent and tasks with two
   providers (e.g. base vs adapter), reporting per-task reward deltas and an
-  exact sign test for the weight-level track.
+  exact sign test for the weight-level track. `adapter_disabled_view()`
+  exposes the same loaded model with its LoRA adapter temporarily disabled,
+  so base and adapted weights can be compared without loading a second model.
 - `rsi/experiments.py` - fresh timestamped experiment directories under
   `STATE_ROOT/experiments/` (agents, archive, logs, artifacts) so no stale
   archive or old agent lineage leaks into a new run.
@@ -666,21 +668,21 @@ does not create directories). `Stage12_v14_paste_cell.py` parses; its 27-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
 patch cell on a fresh extraction of the v1.3 tree wrote all 27 files, reported
-`41 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+`42 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0); the same tree then passed
 `tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7), and
 `tests/test_stage13.py` (5/5).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **140 passed in 157.89s**. The
+`python -m pytest -p no:asyncio tests -q`: **141 passed in 147.94s**. The
 Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
 incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
 lab also kills its test process tree on timeout and reports that it is not an
 OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
 **71 passed** in 39.45s (Stage 4 is now 11/11 after the `_short_feedback`
-fix); stages 11/12 **41 passed** in 48.03s; stages 11-14 **49 passed** in
-48.52s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
+fix); stages 11/12 **42 passed** in 39.03s; stages 11-14 **50 passed** in
+43.22s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
 and 14 ran to completion using fresh timestamped experiment dirs under a temp
 `STATE_ROOT`; the Stage 12 mock positive control reported
 `behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
