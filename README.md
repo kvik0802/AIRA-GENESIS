@@ -255,7 +255,9 @@ that explicitly requires independent review.
 Auto-enabled when CUDA is available; `AIRA_LIVE_QWEN=1`/`0` forces it
 on/off. On CPU every cell prints `Skipped`. The checkpoint is selected by
 `AIRA_LIVE_MODEL`; this trial defaults to `webAI-Official/TwiL-8B`, while
-`Qwen/Qwen3.5-9B` is the previously validated path. When enabled it:
+`Qwen/Qwen3.5-9B` is the previously validated path. `AIRA_LIVE_MODEL_REVISION`
+pins a revision, and `AIRA_TRUST_REMOTE_CODE=1` opts into remote code (off by
+default). When enabled it:
 
 1. installs `transformers>=4.57`, `accelerate`, `bitsandbytes`,
    `safetensors`, `huggingface_hub`;
@@ -454,10 +456,11 @@ The Track 1 loop on frozen Qwen:
   dev/hidden selection. Unknown task ids and hidden tasks requested outside
   `evaluate_hidden_final` raise instead of silently scoring zero.
   `paired_provider_eval()` evaluates the same agent and tasks with two
-  providers (e.g. base vs adapter), reporting per-task reward deltas and an
-  exact sign test for the weight-level track. `adapter_disabled_view()`
-  exposes the same loaded model with its LoRA adapter temporarily disabled,
-  so base and adapted weights can be compared without loading a second model.
+  providers (e.g. base vs adapter), reporting per-task reward deltas, per-family
+  summaries and an exact sign test for the weight-level track.
+  `adapter_disabled_view()` exposes the same loaded model with its LoRA
+  adapter temporarily disabled, so base and adapted weights can be compared
+  without loading a second model.
 - `rsi/experiments.py` - fresh timestamped experiment directories under
   `STATE_ROOT/experiments/` (agents, archive, logs, artifacts) so no stale
   archive or old agent lineage leaks into a new run.
@@ -467,22 +470,25 @@ The Track 1 loop on frozen Qwen:
   tasks. It records prompt hashes, config, per-task answer digests, reward and
   tokens. On `MockProvider` it honestly reports no behaviour change (mock
   answers do not depend on system prompts); on a prompt-sensitive/live model
-  it tests whether edits change actual answers. It rejects unknown task ids
-  and never uses the hidden split. It is a measurement-channel check, not
-  self-improvement.
+  it tests whether edits change actual answers. `m1_observed` reports
+  `tasks_changed` / `tasks_total` / `families_changed`, and the report records
+  the model id. It rejects unknown task ids and never uses the hidden split.
+  It is a measurement-channel check, not self-improvement.
 - `rsi/editor_advantage.py` - paired parent-vs-child editor comparison on
   shared target agents and validation tasks using the real runtime
   (`paired_agent_editors`); invalid edits score 0.0, an evaluation failure
   after a valid edit is recorded instead of aborting the pair, and a
   bootstrap confidence interval plus an exact sign test are reported. A
   positive interval excluding zero is a proposed gate, not proof. Target
-  selection reads lineage `mean_reward` as well as an explicit `reward`. The
-  older `paired_experiment` is retained for pure math tests.
+  selection reads lineage `mean_reward` as well as an explicit `reward`, and
+  `independent_targets()` loads real archived versions while excluding the
+  editors. The older `paired_experiment` is retained for pure math tests.
 - `rsi/agent_archive.py` - append-only lineage with multi-objective parent
   selection (task score, editor advantage, diversity) over non-demo,
   non-error records; `best()` and per-agent parent `lineage()` expose
-  inheritance, and child/parent digests are stored. `demo_only` records are
-  never selected.
+  inheritance, child/parent digests are stored, and
+  `record_advantage()`/`advantage_records()` keep paired editor reports.
+  `demo_only` records are never selected.
 - `rsi/recursive_loop.py` - one generation: archive-selected parent ->
   self-edit using the parent's own editor prompt/config (one retry feeding
   back a failed edit; invalid children discarded) -> clone -> validation
@@ -518,12 +524,12 @@ weak/strong score block and the shared `STATE_ROOT/agent_rsi` directory are
 removed.
 
 Part XIII contains two research tracks in miniature: a SEAL-style self-edit
-policy that learns from edit outcomes (one linear model only) and a
-training-algorithm lab with a parameterized optimizer/loss/curriculum, an
-independent held-out evaluator under matched compute, an experiment
-archive, locked evaluator fields that proposals cannot set, and a small
-outer `meta_search` loop that selects on one split and reports on a different
-held-out split.
+policy that learns from edit outcomes (one linear model only, persisted with
+`save()`/`load()`) and a training-algorithm lab with a parameterized
+optimizer/loss/curriculum, an independent held-out evaluator under matched
+compute, an experiment archive, locked evaluator fields that proposals cannot
+set, and a small outer `meta_search` loop that selects on one split and
+reports on a different held-out split.
 
 ### Part XIV - SEAL-style outer loop and forgetting measurement
 
@@ -664,25 +670,25 @@ configs + 89 Python modules) with no duplicates or duplicate cell ids, the
 YAML configs parse, and every embedded Python module compiles. The extracted
 module tree is `pyflakes`-clean. The Part I setup cell now creates `agents/`,
 `training/` and `autonomy/` before Parts XI-XV write into them (`%%writefile`
-does not create directories). `Stage12_v14_paste_cell.py` parses; its 27-file
+does not create directories). `Stage12_v14_paste_cell.py` parses; its 28-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
-patch cell on a fresh extraction of the v1.3 tree wrote all 27 files, reported
-`42 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+patch cell on a fresh extraction of the v1.3 tree wrote all 28 files, reported
+`43 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0); the same tree then passed
 `tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7), and
 `tests/test_stage13.py` (5/5).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **141 passed in 147.94s**. The
+`python -m pytest -p no:asyncio tests -q`: **142 passed in 182.40s**. The
 Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
 incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
 lab also kills its test process tree on timeout and reports that it is not an
 OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
 **71 passed** in 39.45s (Stage 4 is now 11/11 after the `_short_feedback`
-fix); stages 11/12 **42 passed** in 39.03s; stages 11-14 **50 passed** in
-43.22s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
+fix); stages 11/12 **43 passed** in 39.03s; stages 11-14 **51 passed** in
+49.70s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
 and 14 ran to completion using fresh timestamped experiment dirs under a temp
 `STATE_ROOT`; the Stage 12 mock positive control reported
 `behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
