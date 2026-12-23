@@ -428,8 +428,11 @@ Track 1 improves the **harness** around a **frozen** Qwen, never its weights.
   not part of the genome.
 - `agents/runtime.py` - the real runtime: routes each task family to its role
   and prompt file, composes `prompts/planner.md` guidance into every system
-  prompt, and passes `temperature` / `max_new_tokens` from `agent_config.json`
-  on every provider call. The self-editor call uses the agent's own
+  prompt, and passes `temperature` / `max_new_tokens` / `max_steps` from
+  `agent_config.json` on every provider call. With `max_steps > 1` it runs a
+  bounded generate -> deterministic check -> repair loop, feeding back the
+  checker's failure detail (the model never judges itself); `max_steps=1` is
+  exactly one call. The self-editor call uses the agent's own
   `prompts/editor.md` and config, so editing the harness can change the
   editor itself.
 
@@ -469,20 +472,22 @@ The Track 1 loop on frozen Qwen:
   shared target agents and validation tasks using the real runtime
   (`paired_agent_editors`); invalid edits score 0.0, an evaluation failure
   after a valid edit is recorded instead of aborting the pair, and a
-  bootstrap confidence interval is reported. A positive interval excluding
-  zero is a proposed gate, not proof. Target selection reads lineage
-  `mean_reward` as well as an explicit `reward`. The older
-  `paired_experiment` is retained for pure math tests.
+  bootstrap confidence interval plus an exact sign test are reported. A
+  positive interval excluding zero is a proposed gate, not proof. Target
+  selection reads lineage `mean_reward` as well as an explicit `reward`. The
+  older `paired_experiment` is retained for pure math tests.
 - `rsi/agent_archive.py` - append-only lineage with multi-objective parent
-  selection (task score, editor advantage, diversity); `demo_only` records
-  are never selected.
+  selection (task score, editor advantage, diversity) over non-demo,
+  non-error records; `best()` and per-agent parent `lineage()` expose
+  inheritance, and child/parent digests are stored. `demo_only` records are
+  never selected.
 - `rsi/recursive_loop.py` - one generation: archive-selected parent ->
   self-edit using the parent's own editor prompt/config (one retry feeding
   back a failed edit; invalid children discarded) -> clone -> validation
   evaluation of parent and child -> editor swap -> strict promotion -> lineage
-  record with real token cost (editor + swap + evaluations). Selection is
-  validation-only, and an archived parent missing from disk is discarded
-  instead of crashing the loop.
+  record with real token cost, parent/child digests, configs and prompt
+  hashes. Selection is validation-only, and an archived parent missing from
+  disk is discarded instead of crashing the loop.
 - `rsi/campaign.py` - multi-seed, multi-generation driver with resume: each
   seed has its own agents tree and lineage archive, `campaign_state.json` is
   rewritten after every generation, completed seeds are skipped on a rerun and
@@ -513,8 +518,10 @@ removed.
 Part XIII contains two research tracks in miniature: a SEAL-style self-edit
 policy that learns from edit outcomes (one linear model only) and a
 training-algorithm lab with a parameterized optimizer/loss/curriculum, an
-independent held-out evaluator under matched compute, and an experiment
-archive.
+independent held-out evaluator under matched compute, an experiment
+archive, locked evaluator fields that proposals cannot set, and a small
+outer `meta_search` loop that selects on one split and reports on a different
+held-out split.
 
 ### Part XIV - SEAL-style outer loop and forgetting measurement
 
@@ -655,24 +662,25 @@ configs + 89 Python modules) with no duplicates or duplicate cell ids, the
 YAML configs parse, and every embedded Python module compiles. The extracted
 module tree is `pyflakes`-clean. The Part I setup cell now creates `agents/`,
 `training/` and `autonomy/` before Parts XI-XV write into them (`%%writefile`
-does not create directories). `Stage12_v14_paste_cell.py` parses; its 25-file
+does not create directories). `Stage12_v14_paste_cell.py` parses; its 27-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
-patch cell on a fresh extraction of the v1.3 tree wrote all 25 files, reported
-`40 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+patch cell on a fresh extraction of the v1.3 tree wrote all 27 files, reported
+`41 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0); the same tree then passed
-`tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7).
+`tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7), and
+`tests/test_stage13.py` (5/5).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **138 passed in 132.47s**. The
+`python -m pytest -p no:asyncio tests -q`: **140 passed in 157.89s**. The
 Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
 incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
 lab also kills its test process tree on timeout and reports that it is not an
 OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
 **71 passed** in 39.45s (Stage 4 is now 11/11 after the `_short_feedback`
-fix); stages 11/12 **40 passed** in 22.85s; stages 11-14 **47 passed** in
-22.17s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
+fix); stages 11/12 **41 passed** in 48.03s; stages 11-14 **49 passed** in
+48.52s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
 and 14 ran to completion using fresh timestamped experiment dirs under a temp
 `STATE_ROOT`; the Stage 12 mock positive control reported
 `behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
