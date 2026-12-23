@@ -250,18 +250,20 @@ baseline strategy on held-out dev sizes, trains the surrogate on the pooled
 history and tests it on a held-out size, and writes an `rsi_review_packet.json`
 that explicitly requires independent review.
 
-### Part VI - Optional live Qwen3.5-9B run (OFF by default)
+### Part VI - Optional live model run (OFF by default)
 
 Auto-enabled when CUDA is available; `AIRA_LIVE_QWEN=1`/`0` forces it
-on/off. On CPU every cell prints `Skipped`. When enabled it:
+on/off. On CPU every cell prints `Skipped`. The checkpoint is selected by
+`AIRA_LIVE_MODEL`; this trial defaults to `webAI-Official/TwiL-8B`, while
+`Qwen/Qwen3.5-9B` is the previously validated path. When enabled it:
 
 1. installs `transformers>=4.57`, `accelerate`, `bitsandbytes`,
    `safetensors`, `huggingface_hub`;
-2. downloads `Qwen/Qwen3.5-9B` (~19.3 GB BF16) to the scratch location with
-   the most free space;
+2. downloads the selected checkpoint to the scratch location with the most
+   free space;
 3. points `config/model.yaml` at the local model;
-4. asks Qwen for a `hypothesizer` proposal, runs the Stage 4 engine with live
-   proposals (small dev-only budget), records the run in the SDM;
+4. asks the live model for a `hypothesizer` proposal, runs the Stage 4 engine
+   with live proposals (small dev-only budget), records the run in the SDM;
 5. runs the independent fresh-process gate on dev + locked acceptance;
 6. always restores `backend: mock` in a `finally` block.
 
@@ -634,10 +636,14 @@ classified as `generation_truncated`, `json_invalid`, `schema_invalid`,
 
 ## Runtime model
 
-The runtime model is `Qwen/Qwen3.5-9B` - a hybrid Gated DeltaNet + Gated
-Attention checkpoint with 262k context. The text-only path loads as
+The live checkpoint is configurable with `AIRA_LIVE_MODEL`. This trial
+defaults to `webAI-Official/TwiL-8B`; `Qwen/Qwen3.5-9B` is the previously
+validated path. Qwen3.5-9B is a hybrid Gated DeltaNet + Gated Attention
+checkpoint with 262k context; its text-only path loads as
 `Qwen3_5ForCausalLM` (fallbacks: `AutoModelForCausalLM`,
-`AutoModelForImageTextToText`). On Kaggle T4s it runs 4-bit NF4 with float16
+`AutoModelForImageTextToText`). The loader tries the same fallback chain for
+any checkpoint, and a tokenizer without a chat template falls back to a plain
+instruction prompt. On Kaggle T4s the model runs 4-bit NF4 with float16
 compute (Turing has no bf16); thinking is disabled for role calls because
 contracts require a single JSON object.
 
@@ -653,20 +659,20 @@ does not create directories). `Stage12_v14_paste_cell.py` parses; its 25-file
 compressed payload decodes byte-for-byte to the v1.4 changed/new modules
 (checked against the diff from baseline `92a66df`). A round-trip run of that
 patch cell on a fresh extraction of the v1.3 tree wrote all 25 files, reported
-`39 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
+`40 passed` for `tests/test_stage11.py` + `tests/test_stage12.py`, and ran the
 Stage 12 demo to completion (exit code 0); the same tree then passed
 `tests/test_stage8.py` (16/16) and `tests/test_stage15.py` (7/7).
 
 **Local execution (not Kaggle):** the v1.4 modules were extracted from the
 patched notebook into a temp tree and tested locally with
-`python -m pytest -p no:asyncio tests -q`: **137 passed in 128.20s**. The
+`python -m pytest -p no:asyncio tests -q`: **138 passed in 132.47s**. The
 Stage 15 test subprocess now receives `-p no:asyncio`, so this machine's
 incompatible `pytest-asyncio` plugin no longer breaks the contained lab; the
 lab also kills its test process tree on timeout and reports that it is not an
 OS-level sandbox. Per-suite results on the extracted tree: stages 2/3/4/6/7/8
 **71 passed** in 39.45s (Stage 4 is now 11/11 after the `_short_feedback`
-fix); stages 11/12 **39 passed** in 20.67s; stages 11-14 **46 passed** in
-20.96s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
+fix); stages 11/12 **40 passed** in 22.85s; stages 11-14 **47 passed** in
+22.17s; Stage 15 **7 passed** in 62.63s. Local mock demos for Stages 11, 12
 and 14 ran to completion using fresh timestamped experiment dirs under a temp
 `STATE_ROOT`; the Stage 12 mock positive control reported
 `behaviour_changed: False`, `reward_delta: 0.0`, `format_success_delta: 0.0`
