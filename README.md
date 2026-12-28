@@ -282,9 +282,11 @@ sandbox.
    printed traceback and the notebook continues; set `AIRA_LIVE_TWIL=0` to
    force mock in Parts XII/XIV if 4-bit 8B inference does not fit.
 3. **Persistence:** set `AIRA_STATE_ROOT` to a writable persistent path (Colab
-   Drive mount or Kaggle dataset/working directory). Otherwise the notebook
-   falls back to `/kaggle/working/aira_state` or a local working path; that
-   may be ephemeral.
+   Drive mount or Kaggle dataset/working directory). On Colab, mount Drive and
+   put `%env AIRA_STATE_ROOT=/content/drive/MyDrive/aira_state` in a cell
+   before cell 2 (or edit cell 2), so checkpoints/survive disconnects.
+   Otherwise the notebook falls back to `/kaggle/working/aira_state`,
+   `/content/aira_state` or `./aira_state`; those are ephemeral.
 4. **Run All** top to bottom. Before Run All you can set environment variables
    (or edit the defaults in cell 121):
    - `AIRA_FINETUNE=0` to skip Part X full-weight training while still running
