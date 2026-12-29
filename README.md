@@ -303,6 +303,14 @@ Added as tested building blocks toward the published RSI literature:
   fork-tested mutation wrapper over `governance.agent_mutation_lab`; patches
   run only in disposable forks and require human-confirmed merge.
 - Offline Part XVI demo cell exercises all five components without a GPU.
+- **Live wiring:** `agents/runtime.py` injects retrieved skill-library guidance
+  into system prompts (`AIRA_SKILL_LIBRARY_PATH`); `rsi/recursive_loop.py`
+  auto-captures accepted edits as prompt-guidance skills, updates the learned
+  self-reward model from beam outcomes (`AIRA_SELF_REWARD_PATH`) and runs a
+  SEAL-style editor RL round after each live generation
+  (`AIRA_RSI_EDITOR_RL=1`, group 2 by default); a new cell after Stage 12 runs
+  opt-in fork-tested code self-modification (`AIRA_CODE_SELF_MOD=1`) and
+  opt-in external benchmark evaluation (`AIRA_BENCHMARK_JSONL=...`).
 
 ### Part XV - Contained mutation lab
 
@@ -414,7 +422,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-181 cells and 101 `%%writefile` targets (no duplicate targets); extracted
+182 cells and 101 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup

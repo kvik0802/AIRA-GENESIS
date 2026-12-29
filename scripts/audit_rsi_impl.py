@@ -34,7 +34,7 @@ def find_writefile(name):
 
 
 check("file exists", os.path.isfile(NB_PATH), NB_PATH)
-check("181 cells (frontier RSI extension modules + demo embedded)", len(cells) == 181, len(cells))
+check("182 cells (frontier RSI modules + demo + live wiring cell)", len(cells) == 182, len(cells))
 check("no extra patched notebook in folder",
       not os.path.exists(os.path.join(FOLDER, "AIRA_Genesis_RSI_patched.ipynb")))
 
@@ -169,6 +169,12 @@ for _mod in ("evaluation/benchmark_suite.py", "agents/skill_library.py",
     check("frontier module embedded: " + _mod,
           any(t.startswith("%%writefile " + _mod) for t in texts))
 check("frontier demo cell present", "Part XVI demo" in whole)
+check("frontier live wiring cell present",
+      "CODE SELF-MODIFICATION:" in whole and "BENCHMARK RESULT:" in whole)
+check("profile wires editor RL, skill lib, self-reward paths",
+      'AIRA_RSI_EDITOR_RL", "1"' in whole
+      and 'AIRA_SKILL_LIBRARY_PATH' in whole
+      and 'AIRA_SELF_REWARD_PATH' in whole)
 check("lora weight pilot demo cell",
       "LORA WEIGHT PILOT SUMMARY" in whole)
 
