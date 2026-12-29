@@ -283,6 +283,31 @@ failure prints a traceback and the notebook continues.
   live, not evidence of recursive self-improvement; `rsi_established` stays
   `False`.
 
+### Part XVII - Infrastructure and evaluation extensions
+
+- `agents/skill_environment.py` - executable Python-function skill environment
+  with automatic weakest-task curriculum, isolated-subprocess verification and
+  verified skills stored in the Voyager-style SkillLibrary. Live wiring runs
+  `AIRA_SKILL_ENV_ROUNDS` rounds with the live model in the post-Stage-12 cell.
+- `training/llm_judge.py` - LLM-as-a-judge prompt/parser plus Platt-calibrated
+  `CalibratedJudge` and `self_reward_iteration` calibration loop (reports
+  before/after Brier score and accuracy).
+- `rsi/code_mutation_loop.py` - multi-generation DGM-style code-mutation loop:
+  archive every proposal/result to JSONL, optional benchmark score, accepted
+  forks only in disposable forks, human-confirmed merge only. Wired into the
+  live cell (`AIRA_CODE_SELF_MOD_GENERATIONS=2` by default).
+- `evaluation/benchmark_suite.py` - HuggingFace dataset loader/presets
+  (`math500`, `gsm8k`, `aime`; network + `datasets` required; custom dataset
+  fields supported) and JSONL save/load; live cell supports
+  `AIRA_BENCHMARK_HF_PRESET`.
+- `rsi_full_experiment.py` - multi-node launcher settings
+  (`AIRA_NNODES`, `AIRA_NODE_RANK`, `AIRA_MASTER_ADDR`, `AIRA_MASTER_PORT`)
+  and `worker_launch_command`; non-zero nodes skip aggregate writing.
+- `governance/sandbox_runner.py` - best-effort OS sandbox capability probe
+  (`bwrap`, `docker`, `podman`) and command wrapper; mutation lab can use it
+  via `AIRA_MUTATION_SANDBOX=auto|bwrap|docker|podman`; honest fallback report
+  when no OS-level sandbox is available (e.g., Colab).
+
 ### Part XVI - Frontier RSI extension modules
 
 Added as tested building blocks toward the published RSI literature:
@@ -423,7 +448,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-182 cells and 101 `%%writefile` targets (no duplicate targets); extracted
+186 cells and 105 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup
