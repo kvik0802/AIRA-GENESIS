@@ -390,17 +390,21 @@ promotion (`AIRA_RSI_FORGETTING_GATE`), successful-edit lineage memory in
 the editor prompt, fixed/noisy control editors for attribution
 (`rsi.editor_advantage.control_editor_clone`, opt-in demo arm via
 `AIRA_RSI_CONTROL_COMPARISON=1`), persistent resumable campaign root under
-`STATE_ROOT/campaigns/stage12_pilot`, Part X sorting-target/GRPO-LR/arm-mode
+`STATE_ROOT/campaigns/stage12_pilot`, opt-in scaled task suites
+(`evaluation.task_registry.register_expanded_tasks`, locked seed,
+`AIRA_RSI_EXPANDED_TASKS=1`, levels bias wire counts upward), Part X
+sorting-target/GRPO-LR/arm-mode
 stability fixes, and strict pilot evidence gates (campaign and Part X) that
 report pilot evidence only — the global `rsi_established` flag stays
 `False`.
 
 **Local tests (not a live GPU run):** on the extracted patched notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **160 tests** (including new
+`python -m pytest -p no:asyncio tests -q` passed **161 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
 with feedback, editor token-budget floor, editor proposal beam with dev
 pre-screening, dev-retention (forgetting) promotion gate, successful-edit
-memory in the editor prompt, fixed/noisy control editors, mock editor
+memory in the editor prompt, fixed/noisy control editors, deterministic
+expanded task suites, mock editor
 evolution, paired editor-evolution reporting, TransformersProvider
 subfolder/chat-template fallback, TwIL variant selection, pilot-gate honesty
 (global `rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny
