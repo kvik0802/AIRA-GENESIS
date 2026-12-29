@@ -309,8 +309,9 @@ Added as tested building blocks toward the published RSI literature:
   self-reward model from beam outcomes (`AIRA_SELF_REWARD_PATH`) and runs a
   SEAL-style editor RL round after each live generation
   (`AIRA_RSI_EDITOR_RL=1`, group 2 by default); a new cell after Stage 12 runs
-  opt-in fork-tested code self-modification (`AIRA_CODE_SELF_MOD=1`) and
-  opt-in external benchmark evaluation (`AIRA_BENCHMARK_JSONL=...`).
+  fork-tested code self-modification (`AIRA_CODE_SELF_MOD=1` by default)
+  and external benchmark evaluation on a runnable verified sample suite by
+  default (`AIRA_BENCHMARK_JSONL`, override with your own JSONL file).
 
 ### Part XV - Contained mutation lab
 
