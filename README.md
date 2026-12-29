@@ -384,19 +384,27 @@ notebook extraction. The patched copy adds: persistent Drive state setup
 before the session cell, parent checker-failure diagnosis in the editor
 prompt, editor sampling temperature/retries/token-budget floor, ReST-EM
 apply-error/no-gain feedback into the next sample prompt, live-provider
-reload after Part X frees the model, Part X sorting-target/GRPO-LR/arm-mode
+reload after Part X frees the model, editor proposal beam (dev pre-screened
+candidates, `AIRA_RSI_EDITOR_BEAM`), dev-retention forgetting gate in
+promotion (`AIRA_RSI_FORGETTING_GATE`), successful-edit lineage memory in
+the editor prompt, fixed/noisy control editors for attribution
+(`rsi.editor_advantage.control_editor_clone`, opt-in demo arm via
+`AIRA_RSI_CONTROL_COMPARISON=1`), persistent resumable campaign root under
+`STATE_ROOT/campaigns/stage12_pilot`, Part X sorting-target/GRPO-LR/arm-mode
 stability fixes, and strict pilot evidence gates (campaign and Part X) that
 report pilot evidence only — the global `rsi_established` flag stays
 `False`.
 
 **Local tests (not a live GPU run):** on the extracted patched notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **156 tests** (including new
+`python -m pytest -p no:asyncio tests -q` passed **160 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
-with feedback, editor token-budget floor, mock editor evolution, paired
-editor-evolution reporting, TransformersProvider subfolder/chat-template
-fallback, TwIL variant selection, pilot-gate honesty (global
-`rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny model,
-prompt-masked tokenization and training-report propagation). A local preflight check on an RTX 5050 Laptop
+with feedback, editor token-budget floor, editor proposal beam with dev
+pre-screening, dev-retention (forgetting) promotion gate, successful-edit
+memory in the editor prompt, fixed/noisy control editors, mock editor
+evolution, paired editor-evolution reporting, TransformersProvider
+subfolder/chat-template fallback, TwIL variant selection, pilot-gate honesty
+(global `rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny
+model, prompt-masked tokenization and training-report propagation). A local preflight check on an RTX 5050 Laptop
 8 GiB confirmed the `verbose` TwIL config metadata (8,791,592,960 parameters),
 estimated 75.5 GiB/GPU for full training, and rejected the 8 GiB GPU with the
 expected capacity error.

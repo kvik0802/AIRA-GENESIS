@@ -68,9 +68,9 @@ rl = find_writefile("rsi/recursive_loop.py")
 check("recursive_loop editor_temperature helper",
       "def editor_temperature" in rl and "AIRA_RSI_EDITOR_TEMPERATURE" in rl)
 check("parent evaluated exactly once (pre-eval, reused)",
-      rl.count("parent_result = agent_evaluator.evaluate_agent") == 1)
-pre = rl.find("parent_result = agent_evaluator.evaluate_agent")
-attempt = rl.find("for _attempt in range(editor_retry_limit())")
+      rl.count("\n        parent_result = agent_evaluator.evaluate_agent") == 1)
+pre = rl.find("\n        parent_result = agent_evaluator.evaluate_agent")
+attempt = rl.find("for _attempt in range(total_tries):")
 check("parent pre-eval before editor attempts", 0 <= pre < attempt,
       (pre, attempt))
 check("diagnosis passed to editor with signature fallback",
