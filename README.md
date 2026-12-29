@@ -473,7 +473,7 @@ report pilot evidence only — the global `rsi_established` flag stays
 `False`.
 
 **Local tests (not a live GPU run):** on the extracted patched notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **174 tests** (including new
+`python -m pytest -p no:asyncio tests -q` passed **180 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
 with feedback, editor token-budget floor, editor proposal beam with dev
 pre-screening, dev-retention (forgetting) promotion gate, successful-edit
