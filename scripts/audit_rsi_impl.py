@@ -48,9 +48,9 @@ check("pilot env cell exists", len(pilot_idx) == 1, pilot_idx)
 if pilot_idx:
     p = texts[pilot_idx[0]]
     check("pilot env values",
-          "AIRA_RSI_CAMPAIGN'] = '0'" in p
-          and "AIRA_RSI_GENERATIONS'] = '5'" in p
-          and "AIRA_RSI_EDITOR_TEMPERATURE'] = '0.7'" in p)
+          "os.environ.setdefault('AIRA_RSI_CAMPAIGN', '1')" in p
+          and "os.environ.setdefault('AIRA_RSI_GENERATIONS', '5')" in p
+          and "os.environ.setdefault('AIRA_RSI_EDITOR_TEMPERATURE', '0.7')" in p)
     check("pilot cell immediately before Stage 12 demo",
           "# Stage 12 demo" in texts[pilot_idx[0] + 1])
 
@@ -129,14 +129,17 @@ for needle, label in [
     ('"AIRA_RSI_EDITOR_TEMPERATURE", "0.7"', "editor temp 0.7"),
     ('"AIRA_RSI_PAIRED_EDIT_RETRIES", "3"', "paired retries 3"),
     ('"AIRA_RSI_CAMPAIGN_SEEDS", "42,43,44"', "campaign seeds 42,43,44"),
-    ('"AIRA_RSI_TASKS", "ALG-004,ALG-006,RES-002,RES-004"', "widened tasks"),
+    ("'AIRA_RSI_ARM_MODE': 'explore'", "full 80GB arm mode explore"),
+    ("'AIRA_RSI_ARM_MODE': 'low'", "low-VRAM arm mode low"),
     ('"AIRA_RSI_EDITOR_ATTEMPTS", "3"', "editor attempts 3"),
-    ('"AIRA_RSI_ARM_MODE", "low"', "arm mode low"),
-    ('"AIRA_GRPO_LR_SCALE", "0.1"', "grpo lr scale 0.1"),
-    ('"AIRA_FINETUNE", "0"', "Part X opt-in by default (skip on Run All)"),
-    ('"AIRA_ENABLE_GRPO", "0"', "GRPO off (SFT-only pilot)"),
-    ('"AIRA_RSI_WEIGHT_GENERATIONS", "6"', "weight generations 6"),
-    ('"AIRA_META_TRIALS", "3"', "meta trials 3"),
+    ("'AIRA_GRPO_GROUP_SIZE': '8'", "GRPO group 8"),
+    ("'AIRA_GRPO_LR_SCALE': '0.1'", "grpo lr scale 0.1"),
+    ('"1" if _full_weight_gpu else "0"', "auto full Part X on 80GB, opt-in otherwise"),
+    ("'AIRA_ENABLE_GRPO': '1'", "GRPO on for 80GB full profile"),
+    ("'AIRA_RSI_WEIGHT_GENERATIONS': '10'", "weight generations 10 on 80GB"),
+    ("'AIRA_RSI_WEIGHT_GENERATIONS': '6'", "weight generations 6 low-VRAM"),
+    ("'AIRA_META_TRIALS': '5'", "meta trials 5 on 80GB"),
+    ("'AIRA_META_TRIALS': '3'", "meta trials 3 low-VRAM"),
     ('"AIRA_RESTEM_SAMPLES", "8"', "restem samples 8"),
 ]:
     check("profile: " + label, needle in profile)
@@ -156,6 +159,8 @@ check("strict live default probes CUDA",
       "_torch_profile_probe.cuda.is_available()" in whole)
 check("auto weakest live tasks",
       "AUTO LOOP TASKS" in whole)
+check("no hard-coded AIRA_RSI_TASKS default",
+      "No hard-coded AIRA_RSI_TASKS" in whole)
 check("lora weight pilot demo cell",
       "LORA WEIGHT PILOT SUMMARY" in whole)
 

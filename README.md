@@ -124,14 +124,16 @@ submitted code in a separate process with a small Python subset only.
   also insufficient.
 - **Variant and reasoning profile:** `AIRA_TWIL_VARIANT=verbose` loads the
   `verbose` subfolder; `balanced`/empty loads the root checkpoint. The variant
-  is part of the resume signature. The notebook's stability-pilot defaults are
-  opt-in (`AIRA_FINETUNE` defaults to `0`; pre-set it to `1` before the
-  profile cell to run Part X), SFT-only (`AIRA_ENABLE_GRPO=0`), low-LR arm
-  mode, GRPO LR scale 0.1 when GRPO is enabled, 6 weight generations, meta
-  trials 3 and proposal attempts 5. The standalone
-  `sample_seed42_twil_h100.py` max profile instead enables GRPO at the
-  largest allowed settings (group 8, tasks 8, epochs 3, max tokens 256,
-  10 generations, meta trials 5).
+  is part of the resume signature. The profile cell probes CUDA VRAM: on an
+  **80 GB GPU** it defaults to the full Part X profile (`AIRA_FINETUNE=1`,
+  GRPO on, group 8, tasks 8, epochs 3, max tokens 256, 10 weight generations,
+  meta trials 5, proposal attempts 5, seeds 42,43,44, arm mode `explore`,
+  GRPO LR scale 0.1). Below 70 GiB it defaults to `AIRA_FINETUNE=0`, an
+  SFT-only 6-generation/3-meta-trial pilot with arm mode `low`, and the
+  low-VRAM 4-bit LoRA pilot still runs. Every value is read with
+  `setdefault`, so an exported override (for example `%env AIRA_FINETUNE=0` or
+  `%env AIRA_RSI_SEEDS=42`) wins. The standalone `sample_seed42_twil_h100.py`
+  max profile keeps seed 42 and enables GRPO at the largest allowed settings.
 - **Learning loop:** verified warm-up, per-generation proposals checked target
   by target, verified-reward GRPO (clipped ratios, zero reference-KL beta),
   separate policy evaluation, validation-only promotion with rollback, fixed
@@ -303,9 +305,10 @@ sandbox.
    `/content/aira_state` or `./aira_state`; those are ephemeral.
 4. **Run All** top to bottom. Before Run All you can set environment variables
    (or edit the defaults in the profile cell):
-   - `AIRA_FINETUNE=1` **before the profile cell** to enable Part X
-     full-weight training (profile default is opt-in `0`); `AIRA_FINETUNE=0`
-     skips Part X while still running live TwIL inference in Parts XII/XIV.
+   - `AIRA_FINETUNE`: profile defaults to `1` on an 80 GB GPU (full Part X)
+     and `0` below 70 GB. Set `%env AIRA_FINETUNE=1` before the profile cell
+     to force Part X, or `%env AIRA_FINETUNE=0` to skip Part X while still
+     running live TwIL inference in Parts XII/XIV and the 4-bit LoRA pilot.
    - `AIRA_RSI_SEEDS=42` (or comma-separated seeds).
    - `AIRA_TWIL_VARIANT=verbose|balanced`.
    - `AIRA_LIVE_TWIL=0` to force mock in Parts XII/XIV.
@@ -313,8 +316,9 @@ sandbox.
    - `AIRA_GRPO_GROUP_SIZE`, `AIRA_GRPO_TASKS`, `AIRA_GRPO_EPOCHS`,
      `AIRA_GRPO_MAX_TOKENS`, `AIRA_RSI_WEIGHT_GENERATIONS`,
      `AIRA_META_TRIALS`, `AIRA_PROPOSAL_ATTEMPTS` to shorten Part X.
-     The pilot profile defaults to SFT-only (`AIRA_ENABLE_GRPO=0`), low-LR
-     arm mode (`AIRA_RSI_ARM_MODE=low`) and GRPO LR scale 0.1 if re-enabled.
+     On 80 GB GPUs the profile defaults to GRPO on, arm mode `explore`,
+     GRPO LR scale 0.1 and seeds 42,43,44; below 70 GB it defaults to an
+     SFT-only pilot (`AIRA_ENABLE_GRPO=0`) and arm mode `low`.
    - `AIRA_RSI_EDITOR_RETRIES=5`, `AIRA_RSI_EDITOR_TEMPERATURE=0.7`,
      `AIRA_RSI_EDITOR_MAX_TOKENS=2048`, `AIRA_RSI_PAIRED_EDIT_RETRIES=3`.
    - `AIRA_RSI_CAMPAIGN=0` to skip the live campaign; `AIRA_RSI_CAMPAIGN_SEEDS`
