@@ -34,7 +34,7 @@ def find_writefile(name):
 
 
 check("file exists", os.path.isfile(NB_PATH), NB_PATH)
-check("172 cells (169 + setup + pilot + run-order)", len(cells) == 172, len(cells))
+check("174 cells (169 + setup + pilot + run-order + lora module + lora demo)", len(cells) == 174, len(cells))
 check("no extra patched notebook in folder",
       not os.path.exists(os.path.join(FOLDER, "AIRA_Genesis_RSI_patched.ipynb")))
 
@@ -147,6 +147,17 @@ check("stage12 demo loop tasks widened",
 check("gated Part X launch variant preserved",
       "Full weight experiment disabled" in whole
       and "AIRA_FINETUNE" in whole)
+check("lora weight pilot module embedded",
+      any(t.startswith("%%writefile training/lora_weight_pilot.py") for t in texts))
+check("lora pilot profile defaults",
+      'AIRA_LORA_PILOT", "1"' in whole
+      and 'AIRA_LORA_PILOT_GENERATIONS", "3"' in whole)
+check("strict live default probes CUDA",
+      "_torch_profile_probe.cuda.is_available()" in whole)
+check("auto weakest live tasks",
+      "AUTO LOOP TASKS" in whole)
+check("lora weight pilot demo cell",
+      "LORA WEIGHT PILOT SUMMARY" in whole)
 
 # Appended run-order markdown
 check("run-order markdown last cell",

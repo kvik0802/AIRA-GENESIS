@@ -159,6 +159,16 @@ The sample fixes seed 42 by default, keeps environment overrides, fails
 clearly without CUDA, and prints honest summary paths. Preflight checks model
 metadata, the chat template and GPU capacity without starting training.
 
+**Low-VRAM weight-level pilot (`training/lora_weight_pilot.py`):** Part X's
+full-weight FP32 loop needs an 80 GB GPU. For 40 GB A100 / 16 GB T4 runtimes
+the patched notebook appends an opt-in 4-bit + LoRA weight-level pilot (enabled
+by default via `AIRA_LORA_PILOT=1` on live CUDA): deterministic verified math
+domains (linear equations, divisibility counting, combinatorics, modular
+exponentiation, multi-step arithmetic), model-proposed curriculum with
+deterministic weakest-domain fallback, LoRA training, validation promotion with
+adapter rollback and an untouched hidden evaluation before/after. It reports
+`rsi_established: False`; a single synthetic pilot is not RSI proof.
+
 ### Part XI - Agent-level RSI: task suite, runtime and genome
 
 - `evaluation/task_registry.py` - 15-task pilot suite (6 dev / 6 validation /
@@ -377,7 +387,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-172 cells and 95 `%%writefile` targets (no duplicate targets); extracted
+174 cells and 96 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup
@@ -390,7 +400,10 @@ promotion (`AIRA_RSI_FORGETTING_GATE`), successful-edit lineage memory in
 the editor prompt, fixed/noisy control editors for attribution
 (`rsi.editor_advantage.control_editor_clone`, opt-in demo arm via
 `AIRA_RSI_CONTROL_COMPARISON=1`), persistent resumable campaign root under
-`STATE_ROOT/campaigns/stage12_pilot`, opt-in scaled task suites
+`STATE_ROOT/campaigns/stage12_pilot`, strict-live guard (`AIRA_STRICT_LIVE_TWIL`, auto-on for CUDA),
+auto-selection of the weakest live validation tasks for the edit loop,
+low-VRAM 4-bit LoRA weight pilot (`training/lora_weight_pilot.py`, works on
+40 GB A100/T4 with verified math domains and hidden delta), opt-in scaled task suites
 (`evaluation.task_registry.register_expanded_tasks`, locked seed,
 `AIRA_RSI_EXPANDED_TASKS=1`, levels bias wire counts upward), Part X
 sorting-target/GRPO-LR/arm-mode
@@ -399,12 +412,13 @@ report pilot evidence only — the global `rsi_established` flag stays
 `False`.
 
 **Local tests (not a live GPU run):** on the extracted patched notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **161 tests** (including new
+`python -m pytest -p no:asyncio tests -q` passed **164 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
 with feedback, editor token-budget floor, editor proposal beam with dev
 pre-screening, dev-retention (forgetting) promotion gate, successful-edit
 memory in the editor prompt, fixed/noisy control editors, deterministic
-expanded task suites, mock editor
+expanded task suites, low-VRAM LoRA weight pilot (math oracles,
+promotion/rollback, hidden delta), mock editor
 evolution, paired editor-evolution reporting, TransformersProvider
 subfolder/chat-template fallback, TwIL variant selection, pilot-gate honesty
 (global `rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny
