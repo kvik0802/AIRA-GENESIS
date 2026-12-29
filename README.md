@@ -124,8 +124,12 @@ submitted code in a separate process with a small Python subset only.
   also insufficient.
 - **Variant and reasoning profile:** `AIRA_TWIL_VARIANT=verbose` loads the
   `verbose` subfolder; `balanced`/empty loads the root checkpoint. The variant
-  is part of the resume signature. An explicit env cell right before the profile cell sets
-  `%env AIRA_FINETUNE=1` and `%env AIRA_LIVE_TWIL=1` for the 80 GB live run.
+  is part of the resume signature. An explicit env cell right before the profile cell sets the quick live
+  run defaults: `%env AIRA_FINETUNE=0`, `%env AIRA_LIVE_TWIL=1`,
+  `%env AIRA_RSI_SEEDS=42`, `%env AIRA_RSI_GENERATIONS=2`,
+  `%env AIRA_RSI_CAMPAIGN=0`, `%env AIRA_CODE_SELF_MOD_GENERATIONS=1`,
+  `%env AIRA_SKILL_ENV_ROUNDS=1`. Change `AIRA_FINETUNE=1`,
+  `AIRA_RSI_CAMPAIGN=1` and seeds to 42,43,44 for the full 80 GB run.
   The profile cell probes CUDA VRAM: on an
   **80 GB GPU** it defaults to the full Part X profile (`AIRA_FINETUNE=1`,
   GRPO on, group 8, tasks 8, epochs 3, max tokens 256, 10 weight generations,

@@ -161,8 +161,12 @@ check("auto weakest live tasks",
       "AUTO LOOP TASKS" in whole)
 check("no hard-coded AIRA_RSI_TASKS default",
       "No hard-coded AIRA_RSI_TASKS" in whole)
-check("explicit Part X + live TwIL env cell present",
-      "%env AIRA_FINETUNE=1" in whole and "%env AIRA_LIVE_TWIL=1" in whole)
+check("quick-run env cell present (FINETUNE=0, live TaIL, seeds=42, gen=2, campaign=0)",
+      "%env AIRA_FINETUNE=0" in whole and "%env AIRA_LIVE_TWIL=1" in whole
+      and "%env AIRA_RSI_SEEDS=42" in whole and "%env AIRA_RSI_GENERATIONS=2" in whole
+      and "%env AIRA_RSI_CAMPAIGN=0" in whole
+      and "%env AIRA_CODE_SELF_MOD_GENERATIONS=1" in whole
+      and "%env AIRA_SKILL_ENV_ROUNDS=1" in whole)
 for _mod in ("evaluation/benchmark_suite.py", "agents/skill_library.py",
              "rsi/code_self_modification.py", "training/self_edit_rl.py",
              "training/self_reward.py"):
