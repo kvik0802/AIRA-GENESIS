@@ -34,7 +34,7 @@ def find_writefile(name):
 
 
 check("file exists", os.path.isfile(NB_PATH), NB_PATH)
-check("174 cells (169 + setup + pilot + run-order + lora module + lora demo)", len(cells) == 174, len(cells))
+check("175 cells (169 + setup + pilot + run-order + lora module + lora demo + env cell)", len(cells) == 175, len(cells))
 check("no extra patched notebook in folder",
       not os.path.exists(os.path.join(FOLDER, "AIRA_Genesis_RSI_patched.ipynb")))
 
@@ -161,6 +161,8 @@ check("auto weakest live tasks",
       "AUTO LOOP TASKS" in whole)
 check("no hard-coded AIRA_RSI_TASKS default",
       "No hard-coded AIRA_RSI_TASKS" in whole)
+check("explicit Part X + live TwIL env cell present",
+      "%env AIRA_FINETUNE=1" in whole and "%env AIRA_LIVE_TWIL=1" in whole)
 check("lora weight pilot demo cell",
       "LORA WEIGHT PILOT SUMMARY" in whole)
 

@@ -124,7 +124,9 @@ submitted code in a separate process with a small Python subset only.
   also insufficient.
 - **Variant and reasoning profile:** `AIRA_TWIL_VARIANT=verbose` loads the
   `verbose` subfolder; `balanced`/empty loads the root checkpoint. The variant
-  is part of the resume signature. The profile cell probes CUDA VRAM: on an
+  is part of the resume signature. An explicit env cell right before the profile cell sets
+  `%env AIRA_FINETUNE=1` and `%env AIRA_LIVE_TWIL=1` for the 80 GB live run.
+  The profile cell probes CUDA VRAM: on an
   **80 GB GPU** it defaults to the full Part X profile (`AIRA_FINETUNE=1`,
   GRPO on, group 8, tasks 8, epochs 3, max tokens 256, 10 weight generations,
   meta trials 5, proposal attempts 5, seeds 42,43,44, arm mode `explore`,
@@ -391,7 +393,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-174 cells and 96 `%%writefile` targets (no duplicate targets); extracted
+175 cells and 96 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup
