@@ -391,7 +391,37 @@ def launch(state_root):
                                   os.path.abspath(state_root)], env=env, check=True)
         with open(os.path.join(root, 'seed_%d' % seed, 'metrics.json'), encoding='utf-8') as f:
             reports.append(json.load(f))
-    summary = {'seeds': seeds, 'runs': reports, 'rsi_established': False,
+    hidden_ci = confidence_interval([r['hidden_gain'] for r in reports])
+    baseline_ci = confidence_interval(
+        [r['advantage_over_baseline'] for r in reports])
+    gate_reasons = []
+    if len(seeds) < 3:
+        gate_reasons.append('need at least 3 independent seeds')
+    if not all(r.get('hidden_gain', 0) > 0 for r in reports):
+        gate_reasons.append('every seed hidden_gain must be positive')
+    if not (hidden_ci.get('low') is not None and hidden_ci.get('low') > 0):
+        gate_reasons.append('hidden_gain_ci low must be > 0')
+    if not (baseline_ci.get('low') is not None and baseline_ci.get('low') > 0):
+        gate_reasons.append('advantage_over_baseline_ci low must be > 0')
+    measured_ready = sum(
+        1 for r in reports
+        if int(r.get('measured_meta_generations') or 0) >= 3
+        and float(r.get('meta_advantage_trend_slope') or 0.0) > 0)
+    if measured_ready < 2:
+        gate_reasons.append(
+            'need at least 2 seeds with >=3 measured meta generations and positive slope')
+    pilot_gate = {
+        'established': not gate_reasons,
+        'pilot_gate_established': not gate_reasons,
+        # Pilot-suite evidence only; the global RSI flag stays False.
+        'rsi_established': False,
+        'claim': 'PILOT_RSI_EVIDENCE_GATE_ONLY',
+        'reasons': gate_reasons,
+        'measured_ready_seeds': measured_ready,
+        'hidden_gain_ci': hidden_ci,
+        'advantage_over_baseline_ci': baseline_ci,
+    }
+    summary = {'seeds': seeds, 'runs': reports, 'rsi_established': False, 'pilot_rsi_gate': pilot_gate,
                'hidden_gain_ci': confidence_interval([r['hidden_gain'] for r in reports]),
                'advantage_over_baseline_ci': confidence_interval(
                    [r['advantage_over_baseline'] for r in reports]),
@@ -704,7 +734,7 @@ Use feasible comparator limits. Mix families and increase complexity with level.
     for task, reference, key in seed_tasks:
         target = reference
         if task['family'] == 'algorithm':
-            target = sorting_seed(task['n'])
+            target = {'comparators': [list(pair) for pair in sorting_seed(task['n'])]}
         elif task['family'] == 'identity':
             target = {'steps': [task['left'], task['right']]}
         elif task['family'] == 'quadratic':
@@ -1050,13 +1080,15 @@ Use feasible comparator limits. Mix families and increase complexity with level.
     grpo_task_count = int(os.environ.get('AIRA_GRPO_TASKS', '2'))
     grpo_max_tokens = int(os.environ.get('AIRA_GRPO_MAX_TOKENS', '128'))
     grpo_clip = 0.2
+    grpo_lr_scale = float(os.environ.get('AIRA_GRPO_LR_SCALE', '0.1'))
     if not 0 <= warmup_examples <= 2048 or not 1e-7 <= warmup_lr <= 1e-4:
         raise ValueError('Warm-up requires 0-2048 examples and LR between 1e-7 and 1e-4.')
     if not 1 <= proposal_attempts <= 5 or not 1 <= replay_cap <= 2048:
         raise ValueError('Proposal attempts must be 1-5 and replay cap 1-2048.')
     if not (2 <= grpo_group_size <= 8 and 1 <= grpo_epochs <= 3 and
-            1 <= grpo_task_count <= 8 and 16 <= grpo_max_tokens <= 256):
-        raise ValueError('Invalid GRPO settings. Group 2-8, epochs 1-3, tasks 1-8, tokens 16-256.')
+            1 <= grpo_task_count <= 8 and 16 <= grpo_max_tokens <= 256
+            and 0 < grpo_lr_scale <= 1):
+        raise ValueError('Invalid GRPO settings. Group 2-8, epochs 1-3, tasks 1-8, tokens 16-256, LR scale (0,1].')
     signature = {'version': 10, 'code_sha256': code_hash.hexdigest(),
                  'model': model_id, 'model_revision': model_revision,
                  'variant': variant or 'balanced',
@@ -1065,8 +1097,8 @@ Use feasible comparator limits. Mix families and increase complexity with level.
                  'proposal_attempts': proposal_attempts, 'replay_cap': replay_cap,
                  'grpo': {'enabled': grpo_enabled, 'group_size': grpo_group_size,
                           'epochs': grpo_epochs, 'tasks': grpo_task_count,
-                          'max_tokens': grpo_max_tokens, 'clip': grpo_clip, 'beta': 0.0},
-                 'optimizer': optimizer, 'generations': generations, 'meta_trials': meta_trials, 'expand_web': os.environ.get('AIRA_EXPAND_WEB', '0'),
+                          'max_tokens': grpo_max_tokens, 'clip': grpo_clip, 'lr_scale': grpo_lr_scale, 'beta': 0.0},
+                 'optimizer': optimizer, 'arm_mode': os.environ.get('AIRA_RSI_ARM_MODE', 'explore').lower(), 'generations': generations, 'meta_trials': meta_trials, 'expand_web': os.environ.get('AIRA_EXPAND_WEB', '0'),
                  'expanded_data_sha256': hashlib.sha256(
                      json.dumps(expanded, sort_keys=True).encode()).hexdigest()}
     warmup_path = os.path.join(root, 'warmup_promoted')
@@ -1184,7 +1216,9 @@ Use feasible comparator limits. Mix families and increase complexity with level.
 
     families = ('math', 'algebra', 'logic', 'algorithm', 'identity', 'quadratic', 'system', 'code')
     curriculum = {family: 2 for family in families}
-    arms = [(1e-6, 1.0), (2.5e-6, 0.5), (5e-6, 0.25)]
+    arm_mode = os.environ.get('AIRA_RSI_ARM_MODE', 'explore').lower()
+    arms = ([(1e-6, 1.0)] * 3 if arm_mode == 'low'
+            else [(1e-6, 1.0), (2.5e-6, 0.5), (5e-6, 0.25)])
     arm_stats = [{'uses': 0, 'reward': 0.0} for _ in arms]
     training_budgets = []
     if saved:
@@ -1246,7 +1280,7 @@ Use feasible comparator limits. Mix families and increase complexity with level.
             if ok:
                 target = answer
             elif task['family'] == 'algorithm':
-                target = sorting_seed(task['n'])
+                target = {'comparators': [list(pair) for pair in sorting_seed(task['n'])]}
             elif task['family'] == 'identity':
                 target = {'steps': [task['left'], task['right']]}
             elif task['family'] == 'code':
@@ -1305,7 +1339,7 @@ Use feasible comparator limits. Mix families and increase complexity with level.
                 if item[2] not in rl_keys:
                     rl_tasks.append(item)
                     rl_keys.add(item[2])
-            grpo_report = grpo_update(rl_tasks, lr, run_seed * 10000 + generation + 500000)
+            grpo_report = grpo_update(rl_tasks, lr * grpo_lr_scale, run_seed * 10000 + generation + 500000)
             grpo_report['model_proposed_tasks'] = min(len(tasks), len(rl_tasks))
             grpo_report['training_pool_tasks'] = len(rl_tasks) - grpo_report['model_proposed_tasks']
             grpo_report['status'] = ('updated' if grpo_report['optimizer_steps']

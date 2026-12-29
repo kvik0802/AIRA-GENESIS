@@ -124,10 +124,14 @@ submitted code in a separate process with a small Python subset only.
   also insufficient.
 - **Variant and reasoning profile:** `AIRA_TWIL_VARIANT=verbose` loads the
   `verbose` subfolder; `balanced`/empty loads the root checkpoint. The variant
-  is part of the resume signature. The notebook's max-reasoning defaults set
-  `verbose`, GRPO group 8, tasks 8, epochs 3, max tokens 256, weight
-  generations 10, meta trials 5 and proposal attempts 5. Lower them with env
-  vars before Run All for a shorter run.
+  is part of the resume signature. The notebook's stability-pilot defaults are
+  opt-in (`AIRA_FINETUNE` defaults to `0`; pre-set it to `1` before the
+  profile cell to run Part X), SFT-only (`AIRA_ENABLE_GRPO=0`), low-LR arm
+  mode, GRPO LR scale 0.1 when GRPO is enabled, 6 weight generations, meta
+  trials 3 and proposal attempts 5. The standalone
+  `sample_seed42_twil_h100.py` max profile instead enables GRPO at the
+  largest allowed settings (group 8, tasks 8, epochs 3, max tokens 256,
+  10 generations, meta trials 5).
 - **Learning loop:** verified warm-up, per-generation proposals checked target
   by target, verified-reward GRPO (clipped ratios, zero reference-KL beta),
   separate policy evaluation, validation-only promotion with rollback, fixed
@@ -288,9 +292,10 @@ sandbox.
    Otherwise the notebook falls back to `/kaggle/working/aira_state`,
    `/content/aira_state` or `./aira_state`; those are ephemeral.
 4. **Run All** top to bottom. Before Run All you can set environment variables
-   (or edit the defaults in cell 121):
-   - `AIRA_FINETUNE=0` to skip Part X full-weight training while still running
-     live TwIL inference in Parts XII/XIV; default is `1`.
+   (or edit the defaults in the profile cell):
+   - `AIRA_FINETUNE=1` **before the profile cell** to enable Part X
+     full-weight training (profile default is opt-in `0`); `AIRA_FINETUNE=0`
+     skips Part X while still running live TwIL inference in Parts XII/XIV.
    - `AIRA_RSI_SEEDS=42` (or comma-separated seeds).
    - `AIRA_TWIL_VARIANT=verbose|balanced`.
    - `AIRA_LIVE_TWIL=0` to force mock in Parts XII/XIV.
@@ -298,14 +303,19 @@ sandbox.
    - `AIRA_GRPO_GROUP_SIZE`, `AIRA_GRPO_TASKS`, `AIRA_GRPO_EPOCHS`,
      `AIRA_GRPO_MAX_TOKENS`, `AIRA_RSI_WEIGHT_GENERATIONS`,
      `AIRA_META_TRIALS`, `AIRA_PROPOSAL_ATTEMPTS` to shorten Part X.
-   - `AIRA_RSI_EDITOR_RETRIES=3`, `AIRA_RSI_PAIRED_EDIT_RETRIES=2`.
+     The pilot profile defaults to SFT-only (`AIRA_ENABLE_GRPO=0`), low-LR
+     arm mode (`AIRA_RSI_ARM_MODE=low`) and GRPO LR scale 0.1 if re-enabled.
+   - `AIRA_RSI_EDITOR_RETRIES=5`, `AIRA_RSI_EDITOR_TEMPERATURE=0.7`,
+     `AIRA_RSI_EDITOR_MAX_TOKENS=2048`, `AIRA_RSI_PAIRED_EDIT_RETRIES=3`.
    - `AIRA_RSI_CAMPAIGN=0` to skip the live campaign; `AIRA_RSI_CAMPAIGN_SEEDS`
      and `AIRA_RSI_CAMPAIGN_GENERATIONS` (6-10).
    - `AIRA_RESTEM_SAMPLES=4`, `AIRA_RESTEM_EPOCHS=1`,
      `AIRA_RESTEM_MAX_LEN=1024`, `AIRA_RESTEM_LR=0.0002`.
    - `AIRA_EXPAND_WEB=0` for offline curriculum expansion.
-   In the notebook, cell 121 uses `setdefault` for all of these, so exported
-   values win.
+   In the notebook, the profile cell uses `setdefault` for all of these, so
+   exported values win. Recommended order on the patched copy: Drive/state
+   setup → Parts I-IX demos → Part XI → Stage 12 pilot env cell → Stage 12
+   demo → Stage 14 → (only after a positive edit exists) campaign/Part X.
 5. **Expected time:** the mock full run takes several minutes (sandbox
    subprocess tests dominate). Part X full-weight training on an 80 GB GPU is
    long (overnight scale for max settings; use the quick sample profile or
@@ -366,28 +376,41 @@ notebook (or use the embedded cells) for v1.5.
 
 ## Validation status
 
-**Static validation (current tree, v1.5):** notebook parses with 169 cells and
-95 `%%writefile` targets (no duplicate targets); extracted modules compile and
-are `pyflakes`-clean. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py`
-match the notebook extraction.
+**Static validation (current tree, v1.5 patched copy):** notebook parses with
+172 cells and 95 `%%writefile` targets (no duplicate targets); extracted
+modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
+ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
+notebook extraction. The patched copy adds: persistent Drive state setup
+before the session cell, parent checker-failure diagnosis in the editor
+prompt, editor sampling temperature/retries/token-budget floor, ReST-EM
+apply-error/no-gain feedback into the next sample prompt, live-provider
+reload after Part X frees the model, Part X sorting-target/GRPO-LR/arm-mode
+stability fixes, and strict pilot evidence gates (campaign and Part X) that
+report pilot evidence only — the global `rsi_established` flag stays
+`False`.
 
-**Local tests (not a live GPU run):** on the extracted notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **154 tests** (including new
+**Local tests (not a live GPU run):** on the extracted patched notebook tree,
+`python -m pytest -p no:asyncio tests -q` passed **156 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
-with feedback, mock editor evolution, paired editor-evolution reporting,
-TransformersProvider subfolder/chat-template fallback, TwIL variant selection,
-ReST-EM real LoRA SFT on a tiny model, prompt-masked tokenization and
-training-report propagation). A local preflight check on an RTX 5050 Laptop
+with feedback, editor token-budget floor, mock editor evolution, paired
+editor-evolution reporting, TransformersProvider subfolder/chat-template
+fallback, TwIL variant selection, pilot-gate honesty (global
+`rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny model,
+prompt-masked tokenization and training-report propagation). A local preflight check on an RTX 5050 Laptop
 8 GiB confirmed the `verbose` TwIL config metadata (8,791,592,960 parameters),
 estimated 75.5 GiB/GPU for full training, and rejected the 8 GiB GPU with the
 expected capacity error.
 
-**Kaggle/Colab live v1.5 results: not yet collected.** The live A100/H100
-Stage 12/14 and Part X runs must be executed by the user on a suitable GPU;
-no live TwIL behavior change, promotion, editor advantage, outer-loop training
-result or RSI claim has been observed by this repository's author. All claims
-remain open until those outputs are inspected. Historical v1.3/v1.4 notes
-remain in git history; none of them establishes RSI.
+**Kaggle/Colab live results (user run, see `AIRA_correct_sequence.md`):** on
+an A100, the live positive control improved reward 0.6667 -> 1.0, proving the
+prompt channel works; however the Stage 12 generation loop produced a
+0.0-reward non-promoted child (`editor_evolved=False`, one no-op discard),
+Stage 14 kept zero SFT examples (`trained=False`), and Part X did not promote
+its candidate (GRPO rollouts collapsed). Those observed blockers motivated
+the patched copy above; a patched live rerun still needs to be executed and
+inspected on a suitable GPU before any behavior-change, promotion,
+editor-advantage, outer-loop-training or RSI claim can be made. None of the
+live or mock outputs establishes RSI.
 
 ---
 
