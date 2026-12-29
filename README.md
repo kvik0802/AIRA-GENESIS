@@ -283,6 +283,27 @@ failure prints a traceback and the notebook continues.
   live, not evidence of recursive self-improvement; `rsi_established` stays
   `False`.
 
+### Part XVI - Frontier RSI extension modules
+
+Added as tested building blocks toward the published RSI literature:
+
+- `training/self_edit_rl.py` - SEAL-style outer RL: sample a group of
+  self-edits, evaluate each adapted agent, compute group-relative advantages
+  from downstream reward deltas and update the editor LoRA with an
+  advantage-weighted policy-gradient objective (`edit_rl_round`,
+  `train_grpo_editor`).
+- `agents/skill_library.py` - Voyager-style persistent verified skill library
+  with AST safety screen, best-per-name score retention and prompt formatting.
+- `training/self_reward.py` - learned self-reward logistic surrogate trained on
+  verifier labels to rank candidate responses (`SelfRewardModel`).
+- `evaluation/benchmark_suite.py` - JSONL external benchmark adapter with
+  exact/numeric-tolerance scoring and per-family accuracy (load your own
+  MATH-500/SWE-style records; no dataset is bundled).
+- `rsi/code_self_modification.py` - DGM/Godel-style code patch parser and
+  fork-tested mutation wrapper over `governance.agent_mutation_lab`; patches
+  run only in disposable forks and require human-confirmed merge.
+- Offline Part XVI demo cell exercises all five components without a GPU.
+
 ### Part XV - Contained mutation lab
 
 A bounded patch is applied and tested in a disposable fork; live tree hashes
@@ -393,7 +414,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-175 cells and 96 `%%writefile` targets (no duplicate targets); extracted
+181 cells and 101 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup
@@ -418,13 +439,15 @@ report pilot evidence only — the global `rsi_established` flag stays
 `False`.
 
 **Local tests (not a live GPU run):** on the extracted patched notebook tree,
-`python -m pytest -p no:asyncio tests -q` passed **164 tests** (including new
+`python -m pytest -p no:asyncio tests -q` passed **170 tests** (including new
 tests for self-editor alias/fallback/no-op/config validation, editor retries
 with feedback, editor token-budget floor, editor proposal beam with dev
 pre-screening, dev-retention (forgetting) promotion gate, successful-edit
 memory in the editor prompt, fixed/noisy control editors, deterministic
 expanded task suites, low-VRAM LoRA weight pilot (math oracles,
-promotion/rollback, hidden delta), mock editor
+promotion/rollback, hidden delta), SEAL-style editor RL update,
+learned self-reward surrogate, skill library, external benchmark adapter,
+contained code self-modification, mock editor
 evolution, paired editor-evolution reporting, TransformersProvider
 subfolder/chat-template fallback, TwIL variant selection, pilot-gate honesty
 (global `rsi_established` stays `False`), ReST-EM real LoRA SFT on a tiny
