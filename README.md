@@ -66,7 +66,7 @@ backend. The target model is **`webAI-Official/TwIL-8B`** everywhere:
 
 | File | Role |
 |---|---|
-| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run (v1.5 content, filename unchanged).** 169 cells, 95 embedded `%%writefile` targets, Stages 0-8 and Parts IX-XV. |
+| `AIRA_Genesis_Unified_v1.3.ipynb` | **The one to run (v1.5 content, filename unchanged).** 199 cells (172 code, 110 embedded `%%writefile` targets), Stages 0-8 and Parts IX-XVI, including the Stage 16 unified open-ended TwIL-8B loop (mutable solver code, skill library, procedural frontier, LoRA SFT, OOD gate). Committed as the FINAL saved-run copy with embedded run outputs. |
 | `sample_seed42_twil_h100.py` | Standalone sample runner for Part X on A100/H100 80 GB: TwIL-8B, seed 42, `verbose` variant, max-reasoning profile. Supports `--preflight`, `--profile max|quick`, `--state-root`, `--print-config`. |
 | `rsi_full_experiment.py` / `rsi_reasoning_ext.py` | Root copies of the Part X modules extracted from the notebook (keep in sync with notebook cells 124/123). |
 | `AIRA_Genesis_Unified_v1.2.ipynb`, `v1.1`, `v1.0`, stage notebooks | Superseded / debugging only. |
@@ -331,6 +331,7 @@ Added as tested building blocks toward the published RSI literature:
 - `rsi/code_self_modification.py` - DGM/Godel-style code patch parser and
   fork-tested mutation wrapper over `governance.agent_mutation_lab`; patches
   run only in disposable forks and require human-confirmed merge.
+- **Stage 16 unified open-ended loop (present in the FINAL notebook, not executed in the saved run):** `agents/frontier_solver_strategy.py`, `rsi/dgm_archive.py`, `rsi/open_ended_frontier.py`, `rsi/open_ended_loop.py` and `tests/test_stage16_open_ended.py` wire code edits, the skill library, procedural frontier tasks, LoRA SFT and an untouched OOD suite into one loop. `rsi_established` is computed by a live-only gate (archive depth >= 3, frontier level >= 2, positive OOD gain, all generations contained); it is the only place the flag can become `True`, and it stays `False` on mock.
 - Offline Part XVI demo cell exercises all five components without a GPU.
 - **Live wiring:** `agents/runtime.py` injects retrieved skill-library guidance
   into system prompts (`AIRA_SKILL_LIBRARY_PATH`); `rsi/recursive_loop.py`
@@ -452,7 +453,7 @@ notebook (or use the embedded cells) for v1.5.
 ## Validation status
 
 **Static validation (current tree, v1.5 patched copy):** notebook parses with
-186 cells and 105 `%%writefile` targets (no duplicate targets); extracted
+199 cells and 110 `%%writefile` targets (no duplicate targets); extracted
 modules compile and are `pyflakes`-clean; `scripts/audit_rsi_impl.py` reports
 ALL PASS. Root `rsi_full_experiment.py` and `rsi_reasoning_ext.py` match the
 notebook extraction. The patched copy adds: persistent Drive state setup
@@ -493,6 +494,8 @@ model, prompt-masked tokenization and training-report propagation). A local pref
 8 GiB confirmed the `verbose` TwIL config metadata (8,791,592,960 parameters),
 estimated 75.5 GiB/GPU for full training, and rejected the 8 GiB GPU with the
 expected capacity error.
+
+**FINAL saved-run copy (embedded outputs in `AIRA_Genesis_Unified_v1.3.ipynb`):** the committed notebook stores a run on an 80 GB CUDA GPU (VRAM 79.3 GiB) with `AIRA_LIVE_TWIL=1` and `AIRA_FINETUNE=0` (Part X skipped). Parts I-XI ran (mock demos). Stage 12 loaded live TwIL-8B 4-bit and observed the M1 positive control (`behaviour_changed: true`, reward 1.0909 -> 1.3636, `reward_delta: 0.2727`), then the generation loop hit `KeyboardInterrupt`; the resume cell's two visible children were rejected (`accepted=False`, `mean_reward=0.4197`, `editor_evolved=False`). `tests/test_stage12.py` reported 4 failed / 55 passed because modules defined in the not-yet-run Parts XIV-XV were missing. 32 code cells never executed: Parts XIII-XVI, Part X full-weight training, the LoRA weight pilot, and the Stage 16 gate (the only place `rsi_established` can become `True`). The run used ephemeral `/content/aira_state`. No accepted self-edit, no positive gate, and no RSI claim follows from these outputs.
 
 **Kaggle/Colab live results (user run, see `AIRA_correct_sequence.md`):** on
 an A100, the live positive control improved reward 0.6667 -> 1.0, proving the
